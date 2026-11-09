@@ -1,0 +1,46 @@
+"use client";
+
+import { buildPdf, type PdfLine } from "../pdf/minipdf";
+import { TAG_LABELS, TAGS } from "../rewrite/types";
+import type { HostView } from "./types";
+
+/** Results PDF, built entirely in the browser (§7). No request is made. */
+export function resultsPdfLines(view: HostView): PdfLine[] {
+  const b = view.batch;
+  const lines: PdfLine[] = [
+    { text: "HushRound results", size: 22, bold: true },
+    { text: "Say it straight. Stay unseen.", size: 11, color: [0.29, 0.333, 0.471] },
+    { text: `Round ${view.round.n} - exported ${new Date().toLocaleString("en-GB")}`, size: 10, gapBefore: 4, color: [0.29, 0.333, 0.471] },
+  ];
+  if (view.settings.prompt) lines.push({ text: `Prompt: ${view.settings.prompt}`, size: 13, bold: true, gapBefore: 14 });
+  if (!b) {
+    lines.push({ text: "Not enough responses to protect anonymity. Nothing was revealed.", gapBefore: 12 });
+    return lines;
+  }
+  lines.push({ text: `Classroom weather: ${b.aggregates.weather} - ${b.aggregates.headline}`, size: 12, gapBefore: 12 });
+  lines.push({
+    text: TAGS.map((t) => `${TAG_LABELS[t]} ${b.aggregates.tags[t].display}`).join("   "),
+    size: 11,
+    gapBefore: 6,
+  });
+  lines.push({ text: "Numbers include a little random noise to protect individuals.", size: 9, color: [0.29, 0.333, 0.471] });
+  lines.push({ text: "Comments (shuffled)", size: 14, bold: true, gapBefore: 16 });
+  b.items.forEach((item, i) => {
+    lines.push({ text: `${i + 1}. [${TAG_LABELS[item.tag]}]`, size: 10, bold: true, gapBefore: 8, color: [0.29, 0.333, 0.471] });
+    for (const bullet of item.bullets) lines.push({ text: `- ${bullet}`, size: 11, indent: 12 });
+  });
+  return lines;
+}
+
+export function exportResultsPdf(view: HostView) {
+  const bytes = buildPdf(resultsPdfLines(view), `HushRound round ${view.round.n}`);
+  const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `hushround-round-${view.round.n}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
