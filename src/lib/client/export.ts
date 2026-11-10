@@ -24,7 +24,24 @@ export function resultsPdfLines(view: HostView): PdfLine[] {
     gapBefore: 6,
   });
   lines.push({ text: "Numbers include a little random noise to protect individuals.", size: 9, color: [0.29, 0.333, 0.471] });
-  lines.push({ text: "Comments (shuffled)", size: 14, bold: true, gapBefore: 16 });
+  if (b.voice.length > 0) {
+    lines.push({ text: "Class Voice", size: 14, bold: true, gapBefore: 16 });
+    b.voice.forEach((v, i) => {
+      const agree = b.cosign ? `, ${b.cosign[i].display} agree` : "";
+      lines.push({ text: `${v.statement} (${TAG_LABELS[v.tag]}, ${v.count.display}${agree})`, size: 11, gapBefore: 4 });
+    });
+  }
+  if (b.breakdown && b.breakdown.groups.length > 0) {
+    lines.push({ text: b.breakdown.question, size: 14, bold: true, gapBefore: 16 });
+    for (const g of b.breakdown.groups) {
+      lines.push({ text: `${g.label} (${g.size.display}): praise ~${g.shares.praise}%, mixed ~${g.shares.mixed}%, concern ~${g.shares.concern}%`, size: 11 });
+    }
+  }
+  if (b.summaryOnly) {
+    lines.push({ text: "Individual comments are hidden in small classes.", size: 10, gapBefore: 12, color: [0.29, 0.333, 0.471] });
+    return lines;
+  }
+  lines.push({ text: b.voice.length > 0 ? "Other comments (shuffled)" : "Comments (shuffled)", size: 14, bold: true, gapBefore: 16 });
   b.items.forEach((item, i) => {
     lines.push({ text: `${i + 1}. [${TAG_LABELS[item.tag]}]`, size: 10, bold: true, gapBefore: 8, color: [0.29, 0.333, 0.471] });
     for (const bullet of item.bullets) lines.push({ text: `- ${bullet}`, size: 11, indent: 12 });

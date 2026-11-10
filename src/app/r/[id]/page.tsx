@@ -35,6 +35,7 @@ import { usePoll, useReducedMotionPref, useServerNow } from "@/lib/client/hooks"
 import { deviceTokenStore } from "@/lib/client/storage";
 import type { RewriteResponse, StudentView } from "@/lib/client/types";
 import { CONFIG } from "@/lib/config";
+import { CoSign, ContextQuestion, LiveSignals, Rubric } from "@/components/student";
 import { buildDoneBody, type FinalInner } from "@/lib/mix/final-message";
 
 type Stage = "write" | "checking" | "check" | "joining-mix" | "mixed";
@@ -56,6 +57,8 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
   const [stage, setStage] = useState<Stage>("write");
   const [check, setCheck] = useState<RewriteResponse | null>(null);
   const [approved, setApproved] = useState<Approved | null>(null);
+  const [group, setGroup] = useState<number | null>(null); // F14 context answer
+  const [ratings, setRatings] = useState<(number | null)[]>(() => CONFIG.rubric.map(() => null)); // F12
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<number>(0); // last round whose final message was accepted
   const pending = useRef<{ round: number; body: string } | null>(null); // one queued send
@@ -120,13 +123,15 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
       setStage("write");
       setCheck(null);
       setApproved(null);
+      setGroup(null);
+      setRatings(CONFIG.rubric.map(() => null));
       setError(null);
     }
   }, [view, round]);
 
   const r = view?.round;
   const writingLeft = r ? (r.paused ? (r.pausedRemainingMs ?? 0) : r.writingEndsAt - now) : 0;
-  const phase: "writing" | "closing" | "mixing" | "released" | "below_k" | null = !r
+  const phase: "writing" | "closing" | "mixing" | "released" | "below_k" | "live" | "ended" | null = !r
     ? null
     : r.phase === "writing" && (r.paused || writingLeft > 0)
       ? "writing"
@@ -139,17 +144,27 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
 
   const sendFinal = useCallback(() => {
     if (!view || sent >= view.round.n || pending.current) return;
+    const hasComment = approved !== null && approved.round === view.round.n;
+    const rated = view.mode === "presentations" && ratings.every((x) => x !== null);
     const inner: FinalInner =
-      approved && approved.round === view.round.n
-        ? { v: 1, kind: "real", item: approved.item, sig: approved.sig }
+      hasComment || rated
+        ? {
+            v: 1,
+            kind: "real",
+            ...(hasComment ? { item: approved.item, sig: approved.sig } : {}),
+            ...(hasComment && group !== null ? { group } : {}),
+            ...(rated ? { ratings: ratings as number[] } : {}),
+          }
         : { v: 1, kind: "dummy" };
     pending.current = { round: view.round.n, body: buildDoneBody(view.round.n, inner) };
     // Clear the draft and the approved text from memory now (§10.9 rule 4).
     setDraft("");
     setCheck(null);
     setApproved(null);
+    setGroup(null);
+    setRatings(CONFIG.rubric.map(() => null));
     void flushPending();
-  }, [view, sent, approved, flushPending]);
+  }, [view, sent, approved, group, ratings, flushPending]);
 
   // If the student never taps, send near the end of the grace period anyway.
   useEffect(() => {
@@ -227,6 +242,15 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
     </div>
   );
 
+  // S7: live signals.
+  if (phase === "live" || phase === "ended") {
+    return (
+      <Shell header={header}>
+        <LiveSignals id={id} view={view} headers={headers} now={now} onRefresh={refresh} />
+      </Shell>
+    );
+  }
+
   // S5: round end. The same screen for everyone.
   if (phase === "closing") {
     return (
@@ -235,7 +259,11 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
           {hasSent || pending.current ? (
             <>
               <h1 className="font-heading text-3xl font-bold">Thanks. You&apos;re done.</h1>
-              <p className="text-fg-muted">Everyone&apos;s comments are revealed together on the big screen.</p>
+              <p className="text-fg-muted">
+                {view.mode === "presentations"
+                  ? "Everyone's feedback is mixed and goes to the presenter together."
+                  : "Everyone's comments are revealed together on the big screen."}
+              </p>
             </>
           ) : (
             <>
@@ -250,12 +278,25 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
     );
   }
 
+  // S6: co-sign the Class Voice statements after the reveal.
+  if (phase === "released" && view.cosign) {
+    return (
+      <Shell header={header}>
+        <CoSign key={r.n} id={id} view={view} headers={headers} now={now} />
+      </Shell>
+    );
+  }
+
   if (phase === "mixing" || phase === "released") {
     return (
       <Shell header={header}>
         <section className="space-y-3 text-center" data-testid="round-closed">
           <h1 className="font-heading text-3xl font-bold">{phase === "mixing" ? "Mixing…" : "Round finished"}</h1>
-          <p className="text-fg-muted">Look at the big screen. Everyone&apos;s comments are shuffled and shown together.</p>
+          <p className="text-fg-muted">
+            {view.mode === "presentations"
+              ? "The presenter gets everyone's feedback together, shuffled, with no names."
+              : "Look at the big screen. Everyone's comments are shuffled and shown together."}
+          </p>
         </section>
       </Shell>
     );
@@ -274,7 +315,8 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
     <div className="flex items-center gap-4">
       <TimerRing remainingMs={writingLeft} totalMs={view.timerSec * 1000} paused={r.paused} />
       <p className="text-sm text-fg-muted">
-        Round {r.n}. If fewer than {view.k} people write, nothing is shown and every comment is deleted.
+        {r.label ? `Feedback for ${r.label}. ` : `Round ${r.n}. `}
+        If fewer than {view.k} people write, nothing is shown and every comment is deleted.
       </p>
     </div>
   );
@@ -284,7 +326,14 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
       {stage === "write" || stage === "checking" ? (
         <section className="space-y-5" data-testid="s2">
           {timer}
-          <CommentBox label={view.prompt ?? "What's on your mind?"} value={draft} onChange={setDraft} maxLength={CONFIG.maxInputChars} />
+          {view.mode === "presentations" && <Rubric ratings={ratings} onChange={setRatings} />}
+          <CommentBox
+            label={view.mode === "presentations" ? "One comment for the presenter (optional)" : (view.prompt ?? "What's on your mind?")}
+            value={draft}
+            onChange={setDraft}
+            maxLength={CONFIG.maxInputChars}
+          />
+          {view.context && <ContextQuestion context={view.context} value={group} onChange={setGroup} />}
           {approved && <p className="text-sm text-fg-muted">Your approved comment stays in the mix until you approve a new one.</p>}
           {error && (
             <p role="alert" className="text-tag-concern">

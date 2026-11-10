@@ -24,11 +24,22 @@ export function setStore(store: Store) {
   g.__hushroundStore = store;
 }
 
-/** Simple lock for read-modify-write of a session document. */
-export async function withLock<T>(store: Store, key: string, fn: () => Promise<T>): Promise<T> {
+export class LockBusy extends Error {}
+
+/**
+ * Lock for read-modify-write of a session document. `ttlSec` must cover the
+ * longest work done under the lock; `waitMs` is how long to wait for it.
+ */
+export async function withLock<T>(
+  store: Store,
+  key: string,
+  fn: () => Promise<T>,
+  opts: { ttlSec?: number; waitMs?: number } = {},
+): Promise<T> {
   const lockKey = `lock:${key}`;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const exp = Math.floor(Date.now() / 1000) + 5;
+  const deadline = Date.now() + (opts.waitMs ?? 4000);
+  for (;;) {
+    const exp = Math.floor(Date.now() / 1000) + (opts.ttlSec ?? 5);
     if (await store.set(lockKey, "1", exp, { nx: true })) {
       try {
         return await fn();
@@ -36,7 +47,7 @@ export async function withLock<T>(store: Store, key: string, fn: () => Promise<T
         await store.del(lockKey);
       }
     }
+    if (Date.now() >= deadline) throw new LockBusy("lock busy");
     await new Promise((r) => setTimeout(r, 20 + Math.random() * 30));
   }
-  throw new Error("lock timeout");
 }

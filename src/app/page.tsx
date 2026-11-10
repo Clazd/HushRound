@@ -7,8 +7,8 @@ import { PrimaryButton, ThemeRoot, TrustLine } from "@/components/ui";
 
 const MODES = [
   { key: "timed", title: "Timed", text: "Feedback after a lesson. Comments are mixed and revealed together.", icon: Timer, ready: true },
-  { key: "live", title: "Live signals", text: "“I'm lost” and “Too fast” taps during a lecture.", icon: Radio, ready: false },
-  { key: "presentations", title: "Presentations", text: "Peer feedback after student presentations.", icon: Presentation, ready: false },
+  { key: "live", title: "Live signals", text: "“I'm lost” and “Too fast” taps during a lecture.", icon: Radio, ready: true },
+  { key: "presentations", title: "Presentations", text: "Peer feedback after student presentations.", icon: Presentation, ready: true },
   { key: "sealed", title: "Sealed", text: "End-of-term feedback, sealed until grades are out.", icon: Lock, ready: false },
 ] as const;
 
@@ -46,7 +46,8 @@ export default function Home() {
               <li key={m.key}>
                 {m.ready ? (
                   <Link
-                    href="/new"
+                    href={m.key === "timed" ? "/new" : `/new?mode=${m.key}`}
+                    data-testid={`mode-${m.key}`}
                     className="block h-full rounded-[var(--radius-card)] border-2 border-transparent bg-surface p-5 elevated transition-colors hover:border-accent"
                   >
                     <ModeCard {...m} />

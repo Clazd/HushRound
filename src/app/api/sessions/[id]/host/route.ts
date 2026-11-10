@@ -17,7 +17,9 @@ export async function GET(req: Request, ctx: RouteCtx) {
     if (auth.status !== 200) return json({ error: auth.status === 404 ? "Session ended" : "Not allowed" }, auth.status);
     const doc = await loadAndAdvance(id);
     if (!doc) return json({ error: "Session ended" }, 404);
-    return json(await hostView(doc));
+    // Report tokens are only sent to the host menu (never to the projector page).
+    const menu = new URL(req.url).searchParams.get("menu") === "1";
+    return json(await hostView(doc, Date.now(), undefined, { withReportTokens: menu }));
   } catch (err) {
     return errorResponse(err);
   }

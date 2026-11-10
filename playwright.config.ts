@@ -25,6 +25,10 @@ export default defineConfig({
       HUSHROUND_SECRET: "e2e-secret-e2e-secret-e2e-secret",
       HUSHROUND_POW_BITS_CREATE: "6",
       HUSHROUND_POW_BITS_JOIN: "6",
+      // Shorter windows so the tests do not wait a full minute (server-side only).
+      HUSHROUND_GRACE_SEC: "8",
+      HUSHROUND_COSIGN_SEC: "10",
+      HUSHROUND_LIVE_INTERVAL_SEC: "8",
       NEXT_TELEMETRY_DISABLED: "1",
     },
   },

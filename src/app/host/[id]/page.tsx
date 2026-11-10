@@ -6,6 +6,7 @@
  */
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Copy, Eye, Trash2, TriangleAlert } from "lucide-react";
+import QRCode from "qrcode";
 import { JoinedCounter, PrimaryButton, SecondaryButton, ThemeRoot } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { usePoll } from "@/lib/client/hooks";
@@ -36,7 +37,7 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
 
   const refresh = useCallback(async () => {
     if (!keyRef.current) return;
-    const res = await api<HostView>(`/api/sessions/${id}/host`, { headers: { authorization: `Bearer ${keyRef.current}` } });
+    const res = await api<HostView>(`/api/sessions/${id}/host?menu=1`, { headers: { authorization: `Bearer ${keyRef.current}` } });
     if (res.ok) setView(res.data);
     else if (res.status === 404) setState((s) => (s === "deleted" ? s : "ended"));
     else if (res.status === 403) setState("forbidden");
@@ -117,6 +118,18 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
               )}
             </section>
 
+            {view.reports.length > 0 && (
+              <section className="space-y-3 rounded-[var(--radius-card)] bg-surface p-5 elevated" data-testid="reports">
+                <h2 className="font-heading text-lg font-semibold">Presenter reports</h2>
+                <p className="text-sm text-fg-muted">Each code works once. Let the presenter scan it from this device.</p>
+                <ul className="space-y-3">
+                  {view.reports.map((rep) => (
+                    <ReportQr key={rep.round} id={id} report={rep} />
+                  ))}
+                </ul>
+              </section>
+            )}
+
             <PrimaryButton full onClick={closeAndDelete} data-testid="host-close-delete">
               <Trash2 aria-hidden className="size-4" /> Close &amp; delete now
             </PrimaryButton>
@@ -124,5 +137,39 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
         )}
       </main>
     </ThemeRoot>
+  );
+}
+
+/** One-time presenter report QR, shown only after a click and only on the host's device. */
+function ReportQr({ id, report }: { id: string; report: HostView["reports"][number] }) {
+  const [svg, setSvg] = useState<string | null>(null);
+  const url = report.token ? `${window.location.origin}/report/${id}/${report.round}#t=${report.token}` : null;
+  return (
+    <li className="rounded-lg border border-line p-3" data-testid="report-item">
+      <p className="font-medium">
+        Round {report.round}
+        {report.label ? ` · ${report.label}` : ""}
+      </p>
+      {report.claimed || !url ? (
+        <p className="text-sm text-fg-muted">{report.claimed ? "Opened by the presenter." : "Not available."}</p>
+      ) : svg ? (
+        <div
+          className="mt-2 aspect-square w-56 rounded-lg bg-white p-2 [&>svg]:h-full [&>svg]:w-full"
+          role="img"
+          aria-label="One-time QR code for the presenter"
+          data-testid="report-qr"
+          data-url={url}
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
+      ) : (
+        <SecondaryButton
+          className="mt-2"
+          onClick={async () => setSvg(await QRCode.toString(url, { type: "svg", margin: 1, color: { dark: "#0B1430", light: "#FFFFFF" } }))}
+          data-testid="show-report-qr"
+        >
+          <Eye aria-hidden className="size-4" /> Show one-time QR
+        </SecondaryButton>
+      )}
+    </li>
   );
 }

@@ -18,7 +18,13 @@ export const FINAL_PAYLOAD_BYTES = CONFIG.finalPayloadBytes;
 /** Base64url length of the payload; every request body has exactly this payload. */
 export const FINAL_PAYLOAD_CHARS = Math.ceil((FINAL_PAYLOAD_BYTES * 4) / 3);
 
-export type FinalInner = { v: 1; kind: "real"; item: PoolItem; sig: string } | { v: 1; kind: "dummy" };
+/**
+ * A real message can carry a signed comment, a context-question answer (F14)
+ * and rubric ratings (F12), each optional.
+ */
+export type FinalInner =
+  | { v: 1; kind: "real"; item?: PoolItem; sig?: string; group?: number; ratings?: number[] }
+  | { v: 1; kind: "dummy" };
 
 export class PayloadTooLarge extends Error {}
 
@@ -46,9 +52,19 @@ export function decodeFinalPayload(payload: unknown): FinalInner | null {
     const obj = JSON.parse(new TextDecoder().decode(bytes.subarray(0, end)));
     if (obj?.v !== 1) return null;
     if (obj.kind === "dummy") return { v: 1, kind: "dummy" };
-    if (obj.kind === "real" && typeof obj.sig === "string") {
+    if (obj.kind === "real") {
+      const out: FinalInner = { v: 1, kind: "real" };
       const item = ItemSchema.safeParse(obj.item);
-      if (item.success) return { v: 1, kind: "real", item: item.data, sig: obj.sig };
+      if (item.success && typeof obj.sig === "string") {
+        out.item = item.data;
+        out.sig = obj.sig;
+      }
+      if (Number.isInteger(obj.group) && obj.group >= 0 && obj.group < CONFIG.breakdown.maxOptions) out.group = obj.group;
+      if (Array.isArray(obj.ratings) && obj.ratings.length === CONFIG.rubric.length && obj.ratings.every((r: unknown) => Number.isFinite(r))) {
+        // Clamp to 1–5: the sensitivity of the rubric sums depends on it.
+        out.ratings = obj.ratings.map((r: number) => Math.min(5, Math.max(1, Math.round(r))));
+      }
+      return out;
     }
   } catch {
     /* fall through */

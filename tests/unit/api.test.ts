@@ -11,6 +11,7 @@ import { buildDoneBody } from "@/lib/mix/final-message";
 import { isReleased } from "@/lib/privacy/release";
 import { setStore } from "@/lib/store";
 import { MemoryStore } from "@/lib/store/memory";
+import { setClusterer } from "@/lib/voice";
 import { ctx, req, solved } from "./helpers";
 
 let store: MemoryStore;
@@ -19,6 +20,7 @@ let logs: string[];
 beforeEach(() => {
   store = new MemoryStore();
   setStore(store);
+  setClusterer({ name: "none", cluster: async () => [] });
   logs = [];
   for (const level of ["log", "info", "warn", "error", "debug"] as const) {
     vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
@@ -29,7 +31,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 async function setup(k = 3) {
-  const create = await createPOST(req("/api/sessions", { method: "POST", body: { ...(await solved("create")), settings: { k, timerSec: 60 } } }));
+  const create = await createPOST(req("/api/sessions", { method: "POST", body: { ...(await solved("create")), settings: { k, timerSec: 60, individualComments: "always" } } }));
   expect(create.status).toBe(201);
   const { id, hostKey } = await create.json();
   const auth = { authorization: `Bearer ${hostKey}` };
@@ -146,7 +148,7 @@ describe("API: end-to-end round through the route handlers", () => {
  * Released value. Timestamps, settings, ε and round numbers are not counts.
  */
 function assertNoRawCounts(obj: unknown, path = ""): void {
-  const ALLOWED_NUMBERS = /(^|\.)(now|n|writingEndsAt|closingEndsAt|pausedRemainingMs|joinCodeRotatesAt|expiresAt|releasedAt|round|k|timerSec|expectedClassSize|spent|cap|remaining)$/;
+  const ALLOWED_NUMBERS = /(^|\.)(now|n|writingEndsAt|closingEndsAt|pausedRemainingMs|joinCodeRotatesAt|expiresAt|releasedAt|round|k|kc|timerSec|expectedClassSize|spent|cap|remaining|cosignEndsAt)$/;
   if (typeof obj === "number") {
     expect(path, `raw number at ${path}`).toMatch(ALLOWED_NUMBERS);
     return;

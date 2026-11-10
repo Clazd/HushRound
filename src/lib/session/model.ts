@@ -1,10 +1,11 @@
 import type { PrivacyLevel } from "../config";
 import type { Budget } from "../privacy/budget";
 import type { Released } from "../privacy/release";
+import type { BreakdownView } from "../privacy/breakdown";
 import type { Weather } from "../privacy/weather";
 import type { PoolItem, Tag } from "../rewrite/types";
 
-export type Mode = "timed";
+export type Mode = "timed" | "live" | "presentations";
 
 export interface SessionSettings {
   mode: Mode;
@@ -15,6 +16,12 @@ export interface SessionSettings {
   k: number;
   /** For the n−1 / fake-device warning. Optional. */
   expectedClassSize: number | null;
+  /** F7: minimum Class Voice cluster size. */
+  kc: number;
+  /** F7: "auto" shows only the summary in classes under 15. */
+  individualComments: "auto" | "always";
+  /** F14: at most ONE opt-in context question per session, answered by tapping. */
+  context: { question: string; options: string[] } | null;
 }
 
 /**
@@ -25,7 +32,7 @@ export interface SessionSettings {
  * - released: the pool was shuffled and released as one batch (F1).
  * - below_k: fewer than k comments; nothing revealed, everything deleted (F6).
  */
-export type Phase = "writing" | "closing" | "released" | "below_k";
+export type Phase = "writing" | "closing" | "released" | "below_k" | "live" | "ended";
 
 export interface RoundState {
   n: number;
@@ -34,6 +41,31 @@ export interface RoundState {
   writingEndsAt: number;
   closingEndsAt: number;
   pausedRemainingMs: number | null;
+  /** Presentation rounds: who this round is for. */
+  label: string | null;
+  /** F13: co-sign window end (ms), and whether its counts were released. */
+  cosignEndsAt: number | null;
+  cosignReleased: boolean;
+}
+
+export interface LiveRelease {
+  lost: Released;
+  fast: Released;
+  /** True when this window used local DP (F11). */
+  ldp: boolean;
+}
+
+/** Live signals state (F10, F11, F15). `pool` and `reports` are true values and never leave the server. */
+export interface LiveState {
+  windowId: number;
+  windowStartedAt: number;
+  ldp: boolean;
+  pool: { lost: number; fast: number };
+  reports: { n: number; lost: number; fast: number };
+  releases: LiveRelease[];
+  /** No more updates: ended by the host, release cap reached, or ε used up. */
+  ended: boolean;
+  exhausted: boolean;
 }
 
 export interface JoinedState {
@@ -53,6 +85,7 @@ export interface SessionDoc {
   round: RoundState;
   budget: Budget;
   joined: JoinedState;
+  live: LiveState | null;
 }
 
 export interface ReleasedAggregates {
@@ -64,11 +97,34 @@ export interface ReleasedAggregates {
 }
 
 /** A released batch (F1): shuffled items, one release time, no per-item metadata. */
+export interface VoiceStatement {
+  statement: string;
+  tag: Tag;
+  count: Released;
+}
+
 export interface Batch {
   round: number;
+  /** F7 Class Voice: one statement per cluster of at least k_c comments. */
+  voice: VoiceStatement[];
+  /** "Other comments": not in any cluster. Empty in summary-only mode. */
   items: PoolItem[];
+  summaryOnly: boolean;
+  /** F13 co-sign counts, one per voice statement; null until the co-sign window has closed. */
+  cosign: Released[] | null;
+  /** F14 safe breakdown, when a context question is on. */
+  breakdown: BreakdownView | null;
   releasedAt: number;
   aggregates: ReleasedAggregates;
+}
+
+/** F12: what one presenter gets, through a one-time link. */
+export interface PresenterReport {
+  round: number;
+  label: string | null;
+  averages: Record<string, Released> | null;
+  comments: PoolItem[] | null;
+  k: number;
 }
 
 export interface RoundOutcome {
@@ -90,6 +146,12 @@ export const K = {
   joinWindow: (id: string, w: number) => `s:${id}:jw:${w}`,
   pool: (id: string, round: number) => `s:${id}:r:${round}:pool`,
   batch: (id: string, round: number) => `s:${id}:r:${round}:batch`,
+  ratings: (id: string, round: number) => `s:${id}:r:${round}:ratings`,
+  cosign: (id: string, round: number) => `s:${id}:r:${round}:cosign`,
+  report: (id: string, round: number) => `s:${id}:r:${round}:report`,
+  done: (id: string, round: number) => `s:${id}:r:${round}:done`,
+  liveTapped: (id: string, window: number) => `s:${id}:live:${window}`,
+  aiCalls: (id: string) => `s:${id}:ai`,
   lastAggregates: (id: string) => `s:${id}:agg`,
   joinCode: (code: string) => `jc:${code}`,
   powUsed: (h: string) => `pow:${h}`,

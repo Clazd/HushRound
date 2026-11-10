@@ -82,3 +82,18 @@ export function isReleased(x: unknown): x is Released {
 export function frozenReleased(): Released {
   return Object.freeze({ released: true as const, display: "—", value: null });
 }
+
+/**
+ * F12: DP average of scores clamped to [lo, hi]. The sum has sensitivity
+ * (hi − lo); n is the number of raters. Shown as "~3.8".
+ */
+export function releaseAverage(
+  sum: number,
+  n: number,
+  opts: { epsilon: number; lo: number; hi: number; noise?: (epsilon: number, sensitivity: number) => number },
+): Released {
+  const noise = opts.noise ?? discreteLaplace;
+  const avg = Math.min(opts.hi, Math.max(opts.lo, (sum + noise(opts.epsilon, opts.hi - opts.lo)) / n));
+  const v = Math.round(avg * 10) / 10;
+  return Object.freeze({ released: true as const, display: `~${v.toFixed(1)}`, value: v });
+}

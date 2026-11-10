@@ -15,7 +15,7 @@ export const CONFIG = {
   joinCodeWindowSec: 30,
   joinCodeLength: 6,
   /** After the writing timer ends, everyone gets this long to tap "I'm done" (F3). */
-  closingGraceSec: 20,
+  closingGraceSec: intEnv("HUSHROUND_GRACE_SEC", 20),
   /** Timer presets (H2). */
   timerPresetsSec: [120, 300, 600] as const,
   /** F6 k-threshold: default 5, host can raise it, never below 3. */
@@ -28,6 +28,18 @@ export const CONFIG = {
   epsilon: {
     /** Per round: the tag histogram. The weather is derived from it (post-processing, free). */
     tags: 0.5,
+    /** Per round: Class Voice cluster counts (F7). */
+    classVoice: 0.5,
+    /** Per round: co-sign counts (F13), sensitivity 3. */
+    cosign: 0.5,
+    /** Per round, only when a context question is on: the safe breakdown (F14). */
+    breakdown: 0.5,
+    /** Per live release in central mode (F10). */
+    liveRelease: 0.3,
+    /** Per reported bit in local-DP mode (F11); a window reports two bits. */
+    ldpBit: 0.5,
+    /** Per rubric criterion in a presenter report (F12), sensitivity 4. */
+    rubricCriterion: 0.5,
     /** Once per session: the "~N joined" counter (parallel composition over windows). */
     joined: 1.0,
     /** Hard cap per session. */
@@ -39,6 +51,20 @@ export const CONFIG = {
    * the whole series costs a single ε (parallel composition).
    */
   joinedWindows: { firstSec: 20, count: 9 },
+  /** F7 Class Voice: minimum cluster size, and the class size under which only the summary is shown. */
+  defaultKc: 3,
+  summaryOnlyBelow: 15,
+  /** F13 co-sign: window after the reveal, and statements per device. */
+  cosignWindowSec: intEnv("HUSHROUND_COSIGN_SEC", 60),
+  cosignMax: 3,
+  /** F15 pool mix + F10 release cap + F11 local DP threshold. */
+  live: { minTaps: 3, minIntervalSec: intEnv("HUSHROUND_LIVE_INTERVAL_SEC", 60), maxReleases: 10, ldpThreshold: 100 },
+  /** F14 safe breakdown checks. */
+  breakdown: { k: 5, l: 2, t: 0.25, maxOptions: 5 },
+  /** F12 rubric criteria (scores clamped to 1–5). */
+  rubric: ["clarity", "content", "slides", "delivery"] as const,
+  /** Hard cap on AI calls per session, so abuse can only ever cost a little. */
+  aiCallsPerSession: 600,
   /** F3 fixed-size final message. */
   finalPayloadBytes: 1536,
   /** F2 standard format. */

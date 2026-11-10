@@ -6,7 +6,14 @@ import Anthropic from "@anthropic-ai/sdk";
 import { CONFIG } from "../config";
 import { type Preview, type Rewriter, RewriteError, TAGS } from "./types";
 
-export const DEFAULT_MODEL = "claude-opus-5-5";
+export class AiCallError extends Error {
+  constructor(readonly kind: "unavailable" | "refused" | "invalid") {
+    super(kind);
+  }
+}
+
+/** The cheapest current model: rewriting short comments does not need more. */
+export const DEFAULT_MODEL = "claude-haiku-5-5";
 
 export const SYSTEM_PROMPT = `You rewrite anonymous student feedback for a professor so the writer cannot be identified, while keeping exactly what they meant.
 
@@ -44,63 +51,96 @@ const OUTPUT_SCHEMA = {
   },
 } as const;
 
-export class AnthropicRewriter implements Rewriter {
-  readonly name = "anthropic";
-  private client: Anthropic;
+let sharedClient: Anthropic | null = null;
 
-  constructor(
-    private model: string = process.env.HUSHROUND_AI_MODEL || DEFAULT_MODEL,
-    client?: Anthropic,
-  ) {
-    this.client = client ?? new Anthropic({ maxRetries: 2, timeout: 30_000 });
-  }
-
-  async rewrite(text: string, prompt: string | null): Promise<Preview> {
-    const context = prompt ? `The professor asked: "${prompt}"\n\n` : "";
-    let response: Anthropic.Beta.Messages.BetaMessage;
-    try {
-      response = await this.client.beta.messages.create({
-        model: this.model,
-        max_tokens: 2000,
-        system: SYSTEM_PROMPT,
-        // Short, latency-sensitive task: low effort is enough.
-        output_config: { effort: "low", format: { type: "json_schema", schema: OUTPUT_SCHEMA } },
+/**
+ * One structured-output call. Used by rewrite() and cluster(). Errors carry
+ * only a kind: the prompt (student text) is never logged.
+ */
+export async function callJson(opts: {
+  system: string;
+  user: string;
+  schema: Record<string, unknown>;
+  maxTokens: number;
+  model?: string;
+  client?: Anthropic;
+}): Promise<unknown> {
+  const model = opts.model ?? (process.env.HUSHROUND_AI_MODEL || DEFAULT_MODEL);
+  const client = opts.client ?? (sharedClient ??= new Anthropic({ maxRetries: 1, timeout: 25_000 }));
+  const format = { type: "json_schema" as const, schema: opts.schema };
+  const messages = [{ role: "user" as const, content: opts.user }];
+  let response: { stop_reason: string | null; content: Array<{ type: string; text?: string }> };
+  try {
+    if (model.startsWith("claude-haiku")) {
+      // Haiku: no thinking for this simple task (cheapest and fastest); it has no server-side fallback.
+      response = await client.messages.create({
+        model,
+        max_tokens: opts.maxTokens,
+        system: opts.system,
+        thinking: { type: "disabled" },
+        output_config: { effort: "low", format },
+        messages,
+      });
+    } else {
+      response = await client.beta.messages.create({
+        model,
+        max_tokens: opts.maxTokens,
+        system: opts.system,
+        output_config: { effort: "low", format },
         // If the model declines for policy reasons, let the API retry on its default fallback.
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
-        messages: [
-          {
-            role: "user",
-            content: `${context}<student_feedback>\n${text}\n</student_feedback>`,
-          },
-        ],
+        messages,
       });
-    } catch (err) {
-      // Never log the error object: keep student text out of logs entirely.
-      const kind =
-        err instanceof Anthropic.RateLimitError
-          ? "rate_limited"
-          : err instanceof Anthropic.AuthenticationError
-            ? "auth"
-            : err instanceof Anthropic.APIError
-              ? `api_${err.status ?? "error"}`
-              : "network";
-      console.warn(`[rewrite] provider call failed: ${kind}`);
-      throw new RewriteError("The privacy check is unavailable right now", "unavailable");
     }
+  } catch (err) {
+    const kind =
+      err instanceof Anthropic.RateLimitError
+        ? "rate_limited"
+        : err instanceof Anthropic.AuthenticationError
+          ? "auth"
+          : err instanceof Anthropic.APIError
+            ? `api_${err.status ?? "error"}`
+            : "network";
+    console.warn(`[ai] provider call failed: ${kind}`);
+    throw new AiCallError("unavailable");
+  }
+  if (response.stop_reason === "refusal") throw new AiCallError("refused");
+  if (response.stop_reason === "max_tokens") throw new AiCallError("invalid");
+  const text = response.content.find((b) => b.type === "text")?.text;
+  if (!text) throw new AiCallError("invalid");
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new AiCallError("invalid");
+  }
+}
 
-    if (response.stop_reason === "refusal") {
-      throw new RewriteError("This comment could not be processed. Please rephrase it.", "refused");
-    }
-    if (response.stop_reason === "max_tokens") {
-      throw new RewriteError("Rewrite was cut off", "invalid_output");
-    }
-    const textBlock = response.content.find((b) => b.type === "text");
-    if (!textBlock || textBlock.type !== "text") throw new RewriteError("Empty rewrite", "invalid_output");
+export class AnthropicRewriter implements Rewriter {
+  readonly name = "anthropic";
+
+  constructor(
+    private model?: string,
+    private client?: Anthropic,
+  ) {}
+
+  async rewrite(text: string, prompt: string | null): Promise<Preview> {
+    const context = prompt ? `The professor asked: "${prompt}"\n\n` : "";
     try {
-      return JSON.parse(textBlock.text) as Preview;
-    } catch {
-      throw new RewriteError("Rewrite was not valid JSON", "invalid_output");
+      return (await callJson({
+        system: SYSTEM_PROMPT,
+        user: `${context}<student_feedback>\n${text}\n</student_feedback>`,
+        schema: OUTPUT_SCHEMA,
+        maxTokens: 1000,
+        model: this.model,
+        client: this.client,
+      })) as Preview;
+    } catch (err) {
+      if (err instanceof AiCallError) {
+        if (err.kind === "refused") throw new RewriteError("This comment could not be processed. Please rephrase it.", "refused");
+        if (err.kind === "invalid") throw new RewriteError("Rewrite was not usable", "invalid_output");
+      }
+      throw new RewriteError("The privacy check is unavailable right now", "unavailable");
     }
   }
 }

@@ -22,16 +22,19 @@ import {
   tokenHash,
 } from "@/lib/session/service";
 import { MemoryStore } from "@/lib/store/memory";
+import { setClusterer } from "@/lib/voice";
 
 let clock = Date.now();
 let store: MemoryStore;
 beforeEach(() => {
   clock = Date.now();
   store = new MemoryStore(() => clock / 1000);
+  // Phase 1 behaviour: no clustering, every comment listed.
+  setClusterer({ name: "none", cluster: async () => [] });
 });
 
 async function newSession(k = 5) {
-  return createSession({ timerSec: 120, k, prompt: "What should I explain again?" }, clock, store);
+  return createSession({ timerSec: 120, k, prompt: "What should I explain again?", individualComments: "always" }, clock, store);
 }
 
 async function join(doc: SessionDoc, n: number) {

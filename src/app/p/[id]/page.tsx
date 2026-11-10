@@ -25,6 +25,7 @@ import {
   WeatherHero,
   formatClock,
 } from "@/components/ui";
+import { BreakdownCard, ClassVoiceSection, LiveBoard, PresenterHandOff } from "@/components/host";
 import { api } from "@/lib/client/api";
 import { usePoll, useServerNow } from "@/lib/client/hooks";
 import { hostKeyStore } from "@/lib/client/storage";
@@ -77,10 +78,10 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
   usePoll(refresh, CONFIG.pollMs, status === "ok");
   const now = useServerNow(offset);
 
-  async function act(action: "pause" | "resume" | "end" | "next") {
+  async function act(action: "pause" | "resume" | "end" | "next", label?: string) {
     setBusy(true);
     setError(null);
-    const res = await api<HostView>(`/api/sessions/${id}/host`, { method: "POST", headers: authHeaders(), body: { action } });
+    const res = await api<HostView>(`/api/sessions/${id}/host`, { method: "POST", headers: authHeaders(), body: { action, ...(label ? { label } : {}) } });
     setBusy(false);
     setMenuOpen(false);
     if (res.ok) accept(res.data);
@@ -127,7 +128,8 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
       setOpen={setMenuOpen}
       paused={r.paused}
       canPause={r.phase === "writing" && localPhase === "writing"}
-      canEnd={r.phase === "writing"}
+      canEnd={r.phase === "writing" || (r.phase === "live" && !view.live?.ended)}
+      endLabel={view.settings.mode === "live" ? "End live session" : "End round early"}
       busy={busy}
       onPause={() => act(r.paused ? "resume" : "pause")}
       onEnd={() => act("end")}
@@ -139,7 +141,7 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
   if (r.phase === "released" && view.batch && revealed < r.n) {
     return (
       <ThemeRoot theme="day">
-        <Reveal cards={view.batch.items.length} weather={view.batch.aggregates.weather} onDone={() => markRevealed(r.n)} />
+        <Reveal cards={Math.max(6, view.batch.voice.length + view.batch.items.length)} weather={view.batch.aggregates.weather} onDone={() => markRevealed(r.n)} />
       </ThemeRoot>
     );
   }
@@ -161,6 +163,15 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
           </div>
           <NoiseNote className="!text-xl" />
           {view.settings.prompt && <h2 className="font-heading text-[40px] font-semibold leading-tight">{view.settings.prompt}</h2>}
+          <ClassVoiceSection batch={b} cosignEndsAt={view.cosignEndsAt} now={now} />
+          {b.breakdown && <BreakdownCard breakdown={b.breakdown} />}
+          {b.summaryOnly ? (
+            <p className="text-2xl text-fg-muted" data-testid="summary-only">
+              Small class: individual comments are hidden to protect anonymity. Only points made by several students are shown.
+            </p>
+          ) : (
+            b.items.length > 0 && b.voice.length > 0 && <h2 className="font-heading text-[40px] font-bold leading-tight">Other comments</h2>
+          )}
           <section aria-label="Comments" className="grid gap-6 lg:grid-cols-2">
             {b.items.map((item, i) => (
               <article key={i} className="rounded-[var(--radius-card)] bg-surface p-6 elevated" data-testid="comment">
@@ -194,6 +205,23 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
     );
   }
 
+  if (view.settings.mode === "presentations" && r.phase === "released") {
+    return (
+      <ThemeRoot theme="day">
+        <PresenterHandOff view={view} busy={busy} onNext={(label) => act("next", label)} corner={corner} />
+      </ThemeRoot>
+    );
+  }
+
+  if (view.live) {
+    const liveJoinUrl = `${typeof window === "undefined" ? "" : window.location.origin}/j/${view.joinCode}`;
+    return (
+      <ThemeRoot theme="day">
+        <LiveBoard view={view} now={now} joinUrl={liveJoinUrl} corner={corner} />
+      </ThemeRoot>
+    );
+  }
+
   if (r.phase === "below_k") {
     return (
       <ThemeRoot theme="day">
@@ -221,10 +249,10 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
         <QRPanel url={joinUrl} code={view.joinCode} />
         <section className="flex flex-col justify-between gap-8">
           <div className="flex items-start justify-between gap-4">
-            <p className="text-2xl font-semibold text-fg-muted">Round {r.n}</p>
+            <p className="text-2xl font-semibold text-fg-muted">{r.label ? `Feedback for ${r.label}` : `Round ${r.n}`}</p>
             {corner}
           </div>
-          <h1 className="font-heading text-[64px] font-bold leading-tight">{view.settings.prompt ?? "What's on your mind?"}</h1>
+          <h1 className="font-heading text-[64px] font-bold leading-tight">{view.settings.mode === "presentations" ? "Rate the presentation" : (view.settings.prompt ?? "What's on your mind?")}</h1>
           <div className="flex flex-wrap items-center gap-10">
             {localPhase === "writing" ? (
               <TimerRing remainingMs={writingLeft} totalMs={total} size="projector" paused={r.paused} />
@@ -258,6 +286,7 @@ function HostCornerMenu(props: {
   paused: boolean;
   canPause: boolean;
   canEnd: boolean;
+  endLabel: string;
   busy: boolean;
   onPause: () => void;
   onEnd: () => void;
@@ -287,7 +316,7 @@ function HostCornerMenu(props: {
           )}
           {props.canEnd && (
             <button role="menuitem" className={item} onClick={props.onEnd} disabled={props.busy} data-testid="end-early">
-              <SkipForward aria-hidden className="size-4" /> End round early
+              <SkipForward aria-hidden className="size-4" /> {props.endLabel}
             </button>
           )}
           <button role="menuitem" className={item} onClick={props.onHostMenu}>

@@ -20,6 +20,9 @@ test("Phase 1 end to end: create, scan, write, mix, reveal, results, PDF, below-
   await page.goto("/");
   await page.getByTestId("start-round").click();
   taps++;
+  // (Optional settings, not part of the tap count: list every comment even in a small class.)
+  await page.getByText("More options").click();
+  await page.getByTestId("always-individual").check();
   await page.getByTestId("start").click();
   taps++;
   await expect(page.getByTestId("qr-panel")).toBeVisible();
