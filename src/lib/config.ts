@@ -35,7 +35,7 @@ export const CONFIG = {
     /** Per round, only when a context question is on: the safe breakdown (F14). */
     breakdown: 0.5,
     /** Per live release in central mode (F10). */
-    liveRelease: 0.3,
+    liveRelease: 0.1,
     /** Per reported bit in local-DP mode (F11); a window reports two bits. */
     ldpBit: 0.5,
     /** Per rubric criterion in a presenter report (F12), sensitivity 4. */

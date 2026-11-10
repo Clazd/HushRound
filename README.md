@@ -60,7 +60,7 @@ npm run build && npm run e2e   # Playwright: full flows against the production b
 | Class Voice counts, per timed round (only if there are statements) | 0.5 |
 | Co-sign counts, per timed round (sensitivity 3) | 0.5 |
 | Safe breakdown, per timed round (only with a context question) | 0.5 |
-| Live signals, per release (max 10) | 0.3 |
+| Live signals, per release (max 10) | 0.1 |
 | Live signals in local-DP mode, per window (2 bits × 0.5) | 1.0 |
 | **Cap** | **5.0** |
 
