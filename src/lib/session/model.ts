@@ -123,6 +123,8 @@ export interface PresenterReport {
   round: number;
   label: string | null;
   averages: Record<string, Released> | null;
+  /** True when the session's privacy budget had run out, so no averages were released. */
+  averagesFrozen: boolean;
   comments: PoolItem[] | null;
   k: number;
 }

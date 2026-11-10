@@ -84,7 +84,7 @@ export default function Setup() {
           </p>
           <h1 className="font-heading text-3xl font-bold">{mode === "live" ? "Set up live signals" : "Set up your round"}</h1>
           {mode === "live" && <p className="mt-2 text-fg-muted">Students tap “I&apos;m lost” or “Too fast”. Taps are mixed and shown as noisy counts, at most once a minute.</p>}
-          {mode === "presentations" && <p className="mt-2 text-fg-muted">The class rates each presenter. Each report goes only to that presenter, through a one-time code.</p>}
+          {mode === "presentations" && <p className="mt-2 text-fg-muted">The class rates each presenter. Each report goes only to that presenter, through a one-time code. To protect the raters, one session gives rating averages to 2 presenters; start a new session for the next ones (comments are not limited).</p>}
         </header>
 
         {mode === "presentations" && (

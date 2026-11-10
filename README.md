@@ -60,11 +60,16 @@ npm run build && npm run e2e   # Playwright: full flows against the production b
 | Class Voice counts, per timed round (only if there are statements) | 0.5 |
 | Co-sign counts, per timed round (sensitivity 3) | 0.5 |
 | Safe breakdown, per timed round (only with a context question) | 0.5 |
-| Live signals, per release (max 10) | 0.1 |
+| Live signals, per release (max 10) | 0.1 (strongest setting from the plan) |
 | Live signals in local-DP mode, per window (2 bits × 0.5) | 1.0 |
+| Rating averages, per presenter (4 criteria × 0.5) | 2.0 |
 | **Cap** | **5.0** |
 
-High privacy halves every value. Presenter reports are counted per report instead (4 criteria × 0.5), because each report goes to a different person; presenters who pool their reports could combine them.
+High privacy halves every value, including the cap.
+
+What this means in practice:
+- **Timed rounds:** two full rounds per session get fresh numbers; after that numbers show "—" (comments and Class Voice statements still appear).
+- **Presentation rounds:** two presenters per session get rating averages; later presenters still get their comments, but no averages. Start a new session for the next presenters. Because every report spends from one shared budget, students stay protected even if presenters compare reports.
 
 ## Design decisions worth knowing
 

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { CloudFog, Gauge, SkipForward, Users } from "lucide-react";
 import { ClassVoiceCard, JoinedCounter, NoiseNote, PrimaryButton, QRPanel, TrustLine, formatClock } from "@/components/ui";
 import type { HostView } from "@/lib/client/types";
+import { CONFIG } from "@/lib/config";
 import type { Released } from "@/lib/privacy/release";
 
 type Batch = NonNullable<HostView["batch"]>;
@@ -135,6 +136,12 @@ export function LiveBoard({ view, now, joinUrl, corner }: { view: HostView; now:
 
 // ---------------------------------------------------------------- presentations
 
+/** Is there enough privacy budget left for one more presenter's rating averages? */
+function averagesFit(view: HostView): boolean {
+  const need = CONFIG.epsilon.rubricCriterion * CONFIG.rubric.length * (view.settings.privacyLevel === "high" ? 0.5 : 1);
+  return view.budget.remaining + 1e-9 >= need;
+}
+
 export function PresenterHandOff({ view, busy, onNext, corner }: { view: HostView; busy: boolean; onNext: (label: string) => void; corner: React.ReactNode }) {
   const [label, setLabel] = useState("");
   return (
@@ -148,6 +155,12 @@ export function PresenterHandOff({ view, busy, onNext, corner }: { view: HostVie
         <p className="text-[32px] text-fg-muted">
           It goes only to the presenter. Presenter: scan the one-time code on the host&apos;s own device (host menu), not on this screen.
         </p>
+        {!averagesFit(view) && (
+          <p role="note" className="rounded-[var(--radius-input)] border-l-4 border-accent bg-raised p-4 text-left text-2xl" data-testid="budget-note">
+            The privacy budget for this session is used up, so the next presenter&apos;s rating averages will not be shown (their
+            comments still will). To get averages for more presenters, close this session and start a new one.
+          </p>
+        )}
         <form
           className="mx-auto flex max-w-2xl flex-wrap items-center justify-center gap-4 pt-4"
           onSubmit={(e) => {

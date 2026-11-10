@@ -395,6 +395,38 @@ describe("SP7: presentation rounds (F12)", () => {
     ]);
   });
 
+  it("rating averages spend the session budget: two presenters fit, the third gets none", async () => {
+    const { doc } = await createSession({ mode: "presentations", timerSec: 60, k: 5 }, clock, store);
+    let d = doc;
+    const tokens = await join(d, 6);
+    const reports = [];
+    for (let round = 1; round <= 3; round++) {
+      for (const t of tokens) {
+        await submitFinal(d, tokenHash(t), round, encodeFinalPayload({ v: 1, kind: "real", ratings: [4, 4, 4, 4] }), store);
+      }
+      clock = d.round.closingEndsAt + 1;
+      d = await reload(doc.id);
+      const token = (await hostView(d, clock, store, { withReportTokens: true })).reports[round - 1].token!;
+      reports.push((await claimReport(doc.id, round, token, store))!);
+      expect(d.budget.spent).toBeLessThanOrEqual(d.budget.cap);
+      if (round < 3) d = await hostAction(doc.id, { action: "next" }, clock, store);
+    }
+    // joined 1.0 + 2 presenters × (4 criteria × 0.5) = 5.0 = the cap.
+    expect(d.budget.spent).toBeCloseTo(5);
+    expect(reports.map((r) => [r.averages !== null, r.averagesFrozen])).toEqual([
+      [true, false],
+      [true, false],
+      [false, true],
+    ]);
+  });
+
+  it("High privacy halves the noise budget, so the same two presenters fit", async () => {
+    const { doc } = await createSession({ mode: "presentations", timerSec: 60, k: 5, privacyLevel: "high" }, clock, store);
+    expect(doc.budget.cap).toBe(2.5);
+    expect(doc.budget.spent).toBeCloseTo(0.5);
+    expect(doc.budget.cap - doc.budget.spent).toBeCloseTo(2 * CONFIG.rubric.length * CONFIG.epsilon.rubricCriterion * 0.5);
+  });
+
   it("averages are noisy and hidden below k raters", async () => {
     const { doc } = await createSession({ mode: "presentations", timerSec: 60, k: 5 }, clock, store);
     const tokens = await join(doc, 3);

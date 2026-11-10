@@ -378,10 +378,15 @@ async function finalizePresentation(store: Store, doc: SessionDoc): Promise<void
   await store.del(K.ratings(doc.id, n), K.pool(doc.id, n));
 
   let averages: PresenterReport["averages"] = null;
-  if (ratings.length >= doc.settings.k) {
-    // Scores are clamped to 1–5, so each sum has sensitivity 4. Each presenter
-    // gets one report; its ε is counted per report (see README).
-    const eps = scaledEpsilon(CONFIG.epsilon.rubricCriterion, doc.settings.privacyLevel);
+  let averagesFrozen = false;
+  // Scores are clamped to 1–5, so each sum has sensitivity 4. Every report
+  // spends from the SESSION budget (sequential composition): a student who
+  // rates every presenter is protected by the session cap as a whole, even if
+  // presenters compare reports. With the defaults, two presenters fit.
+  const eps = scaledEpsilon(CONFIG.epsilon.rubricCriterion, doc.settings.privacyLevel);
+  if (ratings.length >= doc.settings.k && !trySpend(doc.budget, eps * CONFIG.rubric.length)) {
+    averagesFrozen = true;
+  } else if (ratings.length >= doc.settings.k) {
     averages = Object.fromEntries(
       CONFIG.rubric.map((name, i) => [
         name,
@@ -399,6 +404,7 @@ async function finalizePresentation(store: Store, doc: SessionDoc): Promise<void
     averages,
     comments: comments.length >= doc.settings.k ? secureShuffle(comments).map((c) => ({ bullets: c.bullets, tag: c.tag })) : null,
     k: doc.settings.k,
+    averagesFrozen,
   };
   await store.set(K.report(doc.id, n), JSON.stringify({ token: randomId(24), claimed: false, label: report.label, report }), expSec(doc));
   doc.round.phase = "released";
