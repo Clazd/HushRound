@@ -23,11 +23,13 @@
 ### Student (phone, Night theme)
 1. **Ask** (new screen S10): an empty box, "Ask the class something…". The draft stays in page memory only.
 2. **Privacy check**: the same as S3 (F5). It shows "Your words" next to "What the class will see", with flags for personal details. The student approves, edits, or tries again.
+   - If the question is insulting or abusive, it is **rejected here**: the student sees "This can't be posted. Please rephrase it as a question about the lecture." It never enters the pool and no other student ever sees it.
 3. **In the pool**: "Your question is waiting to be mixed with others." It is not shown to anyone yet.
 4. **Vote** (new screen S11): when a batch is released, every student, **the author included**, sees the same list. Each question has three buttons: **Agree / Disagree / Skip**. One vote per device per question; the vote can be changed until the question's voting window ends.
 5. The phone never shows live vote counts, which would allow differencing.
 
-### Professor (laptop / projector, Day theme)
+### Professor (laptop connected to the projector / smart screen, Day theme)
+- The professor's device **is** the screen the class sees, so approved questions appear on the projector for everyone. There is no separate private view.
 - The live board shows only **approved** items, for example: "The class asks: can you go over the proof on slide 12 again? (~62% agree)".
 - Questions that were not approved are never shown, never counted on screen, and deleted when their voting window ends.
 
@@ -44,7 +46,8 @@ They use the same mechanism with a **lower threshold** (see §5), so a confused 
 
 | Step | Technique | Course topic | Notes |
 |---|---|---|---|
-| Rewrite into 1–3 neutral bullets, flag personal details | Text anonymization, standard format | 08 | Reuse `rewrite()` and its format checks unchanged. Add a rule that rejects insults and personal attacks. |
+| Rewrite into 1–3 neutral bullets, flag personal details | Text anonymization, standard format | 08 | Reuse `rewrite()` and its format checks unchanged. |
+| Reject insults before anyone sees them | Content filter in the rewrite step | — | The rewriter returns a "rejected" result for insults, personal attacks or harassment. The text is dropped immediately, never pooled, never shown, never stored. Only the author is told, privately, on their own phone. |
 | Questions are not shown when written | Threshold pool mix | 13 | Same as F15: release a batch when there are ≥ 3 questions **and** ≥ 60 s have passed; a random part stays in the pool; a single question is never released alone. |
 | Same screen for everyone | Unobservability | 02, 13 | The author votes like everyone else. Every phone shows the vote screen for every batch, so having asked a question changes nothing visible. |
 | Votes stored apart from questions and devices | Unlinkability | 02 | Votes are counters per question; the "one vote per device" check is a separate set of token hashes, as with co-sign. |
@@ -62,7 +65,7 @@ They use the same mechanism with a **lower threshold** (see §5), so a confused 
 
 ## 4. The approval test (Sparse Vector Technique)
 
-The question asked every release window, for each open question *i*, is whether at least τ of the voters agree:
+The question asked every release window, for each open question *i*, is whether at least τ of the **students who voted** agree. Students who skipped or didn't open their phone are not counted: many students are watching the professor, not their phone, and that must not block a question.
 
 ```
 q_i = agree_i − τ · voters_i  ≥ 0 ?
@@ -96,7 +99,7 @@ q_i = agree_i − τ · voters_i  ≥ 0 ?
 | Voting reveals the author | The author never votes on their own question | The author sees and votes like everyone else |
 | Ballot stuffing / fake devices | One person with 10 phones pushes a question through | Bot check, one vote per device, τ over voters, the n−1 device-count warning |
 | Differencing on votes | Watching a count rise after someone taps | No live counts anywhere; approval is a noisy yes/no |
-| Abuse | Insults posted to the class | Rewrite rules neutralise tone; a "reject insults" rule; non-approved items never reach the professor |
+| Abuse | Insults posted to the class | Rejected at the privacy check: never shown to students or the professor, never stored |
 | Host joins as a student | Sees the question pool before approval | Accepted: the pool is meant to be seen by the class; the protection is anonymity, not secrecy from classmates |
 
 ---
@@ -116,6 +119,7 @@ q_i = agree_i − τ · voters_i  ≥ 0 ?
 
 **Scope**
 - S10 *Ask*: reuse the S2/S3 privacy-check flow with the label "What the class will see".
+- Insult filter in the rewrite step: rejected questions are dropped at once and only the author is told.
 - Question pool with the threshold pool mix (reuse `splitPool` / F15 logic from `src/lib/session/live.ts`).
 - S11 *Vote*: Agree / Disagree / Skip per question, one vote per device, changeable within the window.
 - The two preset questions replace the "I'm lost" / "Too fast" buttons (keep local DP for 100+ devices for presets, as F11).
@@ -132,14 +136,27 @@ q_i = agree_i − τ · voters_i  ≥ 0 ?
 - Rejected questions cannot be passed by repeated checking: a test drives 1000 checks and the budget spent stays at ε₁ × approvals.
 - Writers and non-writers see an identical vote screen and send identical-size vote requests.
 - Vote counts and non-approved questions are gone from the store after their window (store dump test).
+- An insulting question is rejected at the privacy check and never appears in any student's or the professor's API response, nor in the store.
 - No third-party requests (existing Playwright check).
 
 ---
 
-## 8. Open decisions
+## 8. Decisions
 
-1. **What the percentage counts.** Students who voted (recommended: skipping costs nothing and the threshold can't be blocked by absent devices), or everyone who joined?
-2. **Where approved questions appear.** On the projector for the whole class, or only on the professor's own device (host menu)? The projector is more transparent; the host device is more discreet.
-3. **Thresholds.** 50% for free questions and 30% for presets, or other values?
-4. **Approvals per session.** 5 by default (2.5 of the 5.0 budget with the ~% release), or fewer to leave budget for other modes?
-5. **Moderation.** Should the AI reject a question outright (for example insults), or only rewrite it?
+### Decided (by the project owner)
+1. **The percentage counts only the students who voted.** Students who are watching the professor instead of their phone don't count against a question.
+2. **Approved questions appear on the professor's screen, which is the projector / smart screen.** The whole class sees them. (The professor's device is the projected screen, so there is no separate private view.)
+3. **Insulting questions are rejected and never shown to students** (or the professor). Only the author is told, privately, and asked to rephrase.
+
+### Still open (proposed defaults in place)
+4. **Thresholds: how many "Agree" votes a question needs.**
+   - Proposed: **50% of voters** for a free question, **30% of voters** for the presets "Too fast" and "I'm lost".
+   - Example: 20 students vote on "Can you redo slide 12?". With 50%, it needs 10 agrees to reach the screen. With 30%, a preset needs only 6.
+   - Why presets are lower: if 6 of 20 voters are lost, the professor should probably know, even though most of the class is fine.
+   - Higher threshold = fewer questions on the screen, only the ones most of the class shares. Lower = more questions, including minority concerns.
+5. **Maximum approved questions per session.**
+   - Every approved question spends part of the session's privacy budget (5.0 total, about 0.8 per approved question).
+   - Budget math: the "~N joined" counter already uses 1.0, and 5 approvals × 0.8 = 4.0, so 5 approvals use the whole 5.0. That is why 5 is the proposed maximum.
+   - Proposed: **5 approved questions per session**. After the 5th, new questions can still be asked and voted on, but no more reach the screen until a new session starts.
+   - Example: a 90-minute lecture where 7 questions would pass. The first 5 appear on the screen; the 6th and 7th don't, and the screen says "Question limit reached for this session."
+   - Higher limit = more questions, but less privacy for each vote (or more noise in the "~N%"). Lower limit = stronger privacy.
