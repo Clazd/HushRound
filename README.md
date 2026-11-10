@@ -13,7 +13,10 @@ npm run dev                  # http://localhost:3000
 ```
 
 - Without `REDIS_URL`, an in-memory store is used (fine for one dev server).
-- Without `ANTHROPIC_API_KEY`, the privacy check uses the rule-based local rewriter. With a key it uses Claude: `claude-haiku-5-5` by default, the cheapest model, with thinking off (override with `HUSHROUND_AI_MODEL`).
+- The AI provider is chosen by environment variables (see `.env.example`):
+  - `local`: rule-based rewriter, no network call. This is the default when no key is set.
+  - `anthropic`: Claude, `claude-haiku-5-5` by default, with thinking off.
+  - `openai-compatible`: any provider with an OpenAI-style `/chat/completions` endpoint. Set `HUSHROUND_AI_BASE_URL`, `HUSHROUND_AI_API_KEY` and `HUSHROUND_AI_MODEL`.
 - In production, `HUSHROUND_SECRET` is required.
 
 ## Tests
@@ -46,7 +49,7 @@ npm run build && npm run e2e   # Playwright: full flows against the production b
 
 - A device needs a valid join code and a solved proof of work before it can call the AI at all.
 - Each device gets at most 12 privacy checks per round, and each session at most 600 AI calls in total.
-- Input is capped at 1000 characters and output at 1000 tokens, on the cheapest model.
+- Input is capped at 1000 characters and output at 1000 tokens per privacy check.
 
 ## Privacy budget (ε) per session, Standard level
 

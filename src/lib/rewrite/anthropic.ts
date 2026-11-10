@@ -4,13 +4,10 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { CONFIG } from "../config";
+import { AiCallError, aiProvider } from "./ai-error";
+import { callOpenAiCompatible } from "./openai-compatible";
 import { type Preview, type Rewriter, RewriteError, TAGS } from "./types";
 
-export class AiCallError extends Error {
-  constructor(readonly kind: "unavailable" | "refused" | "invalid") {
-    super(kind);
-  }
-}
 
 /** The cheapest current model: rewriting short comments does not need more. */
 export const DEFAULT_MODEL = "claude-haiku-5-5";
@@ -65,6 +62,7 @@ export async function callJson(opts: {
   model?: string;
   client?: Anthropic;
 }): Promise<unknown> {
+  if (!opts.client && aiProvider() === "openai-compatible") return callOpenAiCompatible(opts);
   const model = opts.model ?? (process.env.HUSHROUND_AI_MODEL || DEFAULT_MODEL);
   const client = opts.client ?? (sharedClient ??= new Anthropic({ maxRetries: 1, timeout: 25_000 }));
   const format = { type: "json_schema" as const, schema: opts.schema };
@@ -116,8 +114,8 @@ export async function callJson(opts: {
   }
 }
 
-export class AnthropicRewriter implements Rewriter {
-  readonly name = "anthropic";
+export class AiRewriter implements Rewriter {
+  readonly name = "ai";
 
   constructor(
     private model?: string,
@@ -144,3 +142,5 @@ export class AnthropicRewriter implements Rewriter {
     }
   }
 }
+
+export { AiCallError };

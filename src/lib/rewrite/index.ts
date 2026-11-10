@@ -4,7 +4,8 @@
  * on whatever comes back, retrying once if the output breaks the rules.
  */
 import { CONFIG } from "../config";
-import { AnthropicRewriter } from "./anthropic";
+import { aiProvider } from "./ai-error";
+import { AiRewriter } from "./anthropic";
 import { enforceStandardFormat } from "./format";
 import { LocalRewriter } from "./local";
 import { type Preview, type Rewriter, RewriteError } from "./types";
@@ -13,8 +14,7 @@ let cached: Rewriter | null = null;
 
 export function getRewriter(): Rewriter {
   if (cached) return cached;
-  const choice = process.env.HUSHROUND_AI_PROVIDER || (process.env.ANTHROPIC_API_KEY ? "anthropic" : "local");
-  cached = choice === "anthropic" ? new AnthropicRewriter() : new LocalRewriter();
+  cached = aiProvider() === "local" ? new LocalRewriter() : new AiRewriter();
   return cached;
 }
 

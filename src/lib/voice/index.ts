@@ -4,6 +4,7 @@
  * The single cluster() entry point picks the provider and validates whatever
  * comes back; if the AI fails, the rule-based clusterer is used.
  */
+import { aiProvider } from "../rewrite/ai-error";
 import { callJson } from "../rewrite/anthropic";
 import { cleanBullet, scrubDirectIdentifiers, wordCount } from "../rewrite/format";
 import { type PoolItem, type Tag, TAGS } from "../rewrite/types";
@@ -133,8 +134,8 @@ const CLUSTER_SCHEMA = {
   },
 };
 
-export class AnthropicClusterer implements Clusterer {
-  readonly name = "anthropic";
+export class AiClusterer implements Clusterer {
+  readonly name = "ai";
   async cluster(items: PoolItem[]): Promise<Cluster[]> {
     const list = items.map((it, i) => `[${i}] (${it.tag}) ${it.bullets.join(" ")}`).join("\n");
     const out = (await callJson({ system: CLUSTER_SYSTEM, user: `<comments>\n${list}\n</comments>`, schema: CLUSTER_SCHEMA, maxTokens: 4000 })) as {
@@ -147,8 +148,7 @@ export class AnthropicClusterer implements Clusterer {
 let cached: Clusterer | null = null;
 export function getClusterer(): Clusterer {
   if (cached) return cached;
-  const choice = process.env.HUSHROUND_AI_PROVIDER || (process.env.ANTHROPIC_API_KEY ? "anthropic" : "local");
-  cached = choice === "anthropic" ? new AnthropicClusterer() : new LocalClusterer();
+  cached = aiProvider() === "local" ? new LocalClusterer() : new AiClusterer();
   return cached;
 }
 export function setClusterer(c: Clusterer | null) {
