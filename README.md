@@ -4,6 +4,11 @@
 
 This repository contains **Phase 1 (MVP, SP0–SP4)** and **Phase 2 (Classroom-ready, SP5–SP8)** of the plan.
 
+## Planning documents
+
+- [`docs/hushround-plan.md`](docs/hushround-plan.md): the master plan (v3), exactly as written.
+- [`docs/features/class-gate.md`](docs/features/class-gate.md): proposed F21 *Class Gate*, peer-approved anonymous questions for live mode (not built yet).
+
 ## Run it
 
 ```bash
