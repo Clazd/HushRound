@@ -148,15 +148,43 @@ q_i = agree_i − τ · voters_i  ≥ 0 ?
 2. **Approved questions appear on the professor's screen, which is the projector / smart screen.** The whole class sees them. (The professor's device is the projected screen, so there is no separate private view.)
 3. **Insulting questions are rejected and never shown to students** (or the professor). Only the author is told, privately, and asked to rephrase.
 
-### Still open (proposed defaults in place)
-4. **Thresholds: how many "Agree" votes a question needs.**
-   - Proposed: **50% of voters** for a free question, **30% of voters** for the presets "Too fast" and "I'm lost".
-   - Example: 20 students vote on "Can you redo slide 12?". With 50%, it needs 10 agrees to reach the screen. With 30%, a preset needs only 6.
-   - Why presets are lower: if 6 of 20 voters are lost, the professor should probably know, even though most of the class is fine.
-   - Higher threshold = fewer questions on the screen, only the ones most of the class shares. Lower = more questions, including minority concerns.
-5. **Maximum approved questions per session.**
-   - Every approved question spends part of the session's privacy budget (5.0 total, about 0.8 per approved question).
-   - Budget math: the "~N joined" counter already uses 1.0, and 5 approvals × 0.8 = 4.0, so 5 approvals use the whole 5.0. That is why 5 is the proposed maximum.
-   - Proposed: **5 approved questions per session**. After the 5th, new questions can still be asked and voted on, but no more reach the screen until a new session starts.
-   - Example: a 90-minute lecture where 7 questions would pass. The first 5 appear on the screen; the 6th and 7th don't, and the screen says "Question limit reached for this session."
-   - Higher limit = more questions, but less privacy for each vote (or more noise in the "~N%"). Lower limit = stronger privacy.
+4. **Thresholds: 50% of voters for a free question, 30% for the presets** "Too fast" and "I'm lost".
+   - Example: 20 students vote on "Can you redo slide 12?". It needs 10 agrees to reach the screen. A preset needs only 6.
+   - Presets are lower because if 6 of 20 voters are lost, the professor should know, even if most of the class is fine.
+
+### Still open (to be decided later; changes only numbers or one extra rule)
+
+5. **How many approved questions can reach the screen per session, and what is shown with them.**
+
+   *Why there is a limit at all.* Asking, rewriting and voting are unlimited, and questions that fail the vote cost no privacy (Sparse Vector Technique). But every question that **reaches the screen** reveals a little about how the class voted. Differential privacy protects each single result, and its protection (ε) adds up with every result:
+
+   | Results released | Total ε | How much the results can shift because of one student |
+   |---|---|---|
+   | 1 | 0.8 | at most about 2× |
+   | 5 | 4.0 | at most about 55× |
+   | 40 | 32 | effectively no protection |
+
+   *Attack without a limit:* post "Is the pace too fast?" 40 times, reworded. Averaging 40 noisy "~N%" results gives the exact count (say 12 of 22). Repeat after one student leaves (11 of 21), and that student's vote is exposed. The session budget (5.0) prevents this, and the question limit is that budget applied to Class Gate.
+
+   *Options:*
+
+   | Option | Questions that can reach the screen | Shown on screen | Privacy |
+   |---|---|---|---|
+   | A | 5 | Question + "~62% agree" | Strong |
+   | B (recommended) | about 8 | Question + "Approved by the class" (no number; cheaper per question) | Strong |
+   | C | about 6 | Question + a rough band ("about half", "most of the class") | Strong |
+   | D | unlimited | Question + "~62% agree" | Weak: the attack above works |
+
+   More questions can also fit by spending less per decision, at the cost of noisier decisions: 0.5 each gives about 8, 0.2 each gives about 20, but borderline questions then pass or fail almost at random.
+
+   After the limit, students can still ask and vote, but the screen says "Question limit reached for this session". The professor can start a new session.
+
+6. **Reliability in small classes (known weakness).**
+   - With ε = 0.5 per decision, the noise in the approval test is worth about ±8 votes.
+   - With 25 voters, a question at 70% agree and one at 30% agree can both pass or both fail, close to a coin flip. Decisions become reliable at roughly 60+ voters.
+   - This does not weaken privacy; it hurts usefulness in small classes.
+   - Possible fixes, to choose from:
+     - Turn Class Gate on only in larger classes (as local DP turns on at 100+), and keep simple taps below that.
+     - Spend more per decision in small classes (for example 1.0 each): fewer questions (about 4), but reliable ones.
+     - Combine: approval needs at least k voters plus a clear majority, and the screen shows "Approved" without a number.
+   - The SP15 "Done when" item "70% approved in most runs, 20% rarely" must state the class size it is tested at, once this is decided.
