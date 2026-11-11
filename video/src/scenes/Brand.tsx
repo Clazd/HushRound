@@ -117,9 +117,9 @@ export const Outro: React.FC = () => {
           <div style={{ position: "absolute", top: 680, display: "flex", gap: 36, fontSize: 132, fontWeight: 800, color: C.text, letterSpacing: "-0.03em" }}>
             <span style={punch(128)}>Scan.</span>
             <span style={punch(158)}>Speak.</span>
-            <span style={{ ...punch(179), color: C.amber }}>Stay unseen</span>
+            <span style={punch(179)}>Stay unseen</span>
           </div>
-          <div style={{ position: "absolute", top: 870, fontSize: 52, fontWeight: 700, color: C.muted, ...show(198) }}>hush-round.vercel.app</div>
+          <div style={{ position: "absolute", top: 862, fontSize: 68, fontWeight: 800, color: C.amber, letterSpacing: "-0.01em", ...show(198) }}>HushRound.com</div>
         </AbsoluteFill>
       </Dive>
     </AbsoluteFill>

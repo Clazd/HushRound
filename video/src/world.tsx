@@ -90,8 +90,8 @@ export const Person: React.FC<{ x: number; y: number; r: number; look: Look; tur
   return (
     <g opacity={opacity}>
       {/* Behind the head: long hair, a ponytail. */}
-      {look.style === "long" && <rect x={x - r * 0.98} y={y - r * 0.2} width={r * 1.96} height={r * 1.55} rx={r * 0.6} fill={look.hair} />}
-      {look.style === "ponytail" && <ellipse cx={x - side * r * 0.9} cy={y + r * 0.55} rx={r * 0.32} ry={r * 0.75} fill={look.hair} />}
+      {side === 0 && look.style === "long" && <rect x={x - r * 0.98} y={y - r * 0.2} width={r * 1.96} height={r * 1.55} rx={r * 0.6} fill={look.hair} />}
+      {side === 0 && look.style === "ponytail" && <ellipse cx={x} cy={y + r * 0.55} rx={r * 0.32} ry={r * 0.75} fill={look.hair} />}
       {/* Body: a standing torso, or shoulders above a seat. */}
       {body > 0 ? (
         <rect x={x - r * 1.25} y={y + r * 0.85} width={r * 2.5} height={r * body} rx={r * 0.9} fill={look.shirt} />
@@ -99,14 +99,31 @@ export const Person: React.FC<{ x: number; y: number; r: number; look: Look; tur
         <ellipse cx={x} cy={y + r * 1.4} rx={r * 1.55} ry={r * 0.88} fill={look.shirt} />
       )}
       <circle cx={x} cy={y} r={r} fill={look.skin} />
-      {look.style === "bun" && <circle cx={x - side * r * 0.5} cy={y - r * 1.0} r={r * 0.38} fill={look.hair} />}
+      {side === 0 && look.style === "bun" && <circle cx={x} cy={y - r * 1.0} r={r * 0.38} fill={look.hair} />}
       {/* Seen from behind: the back of the head. */}
       <g opacity={1 - t}>
         <circle cx={x} cy={y - r * 0.03} r={r * 1.03} fill={look.hair} opacity={hairOpacity} />
         {look.style === "curly" && curls.map((k) => <circle key={k} cx={x + k * r} cy={y - r * 0.85} r={r * 0.35} fill={look.hair} />)}
       </g>
+      {/* In profile (three-quarter, facing right): hair on the top and back, both eyes, the mouth. */}
+      {side > 0 && t > 0 && (
+        <g opacity={Math.min(1, t * 1.3)}>
+          {look.style === "long" && <rect x={x - r * 1.08} y={y - r * 0.3} width={r * 0.9} height={r * 1.55} rx={r * 0.45} fill={look.hair} />}
+          <path
+            d={`M${x - r * 1.0} ${y + r * (look.style === "buzz" ? 0.1 : 0.4)} A ${r * 1.02} ${r * 1.02} 0 0 1 ${x + r * 0.62} ${y - r * 0.8} Q ${x - r * 0.05} ${y - r * 0.42} ${x - r * 0.5} ${y + r * 0.42} Z`}
+            fill={look.hair}
+            opacity={hairOpacity}
+          />
+          {look.style === "curly" && [-0.75, -0.35, 0.05, 0.4].map((k, j) => <circle key={k} cx={x + k * r} cy={y - r * (0.82 - j * 0.04) + (k < -0.5 ? r * 0.3 : 0)} r={r * 0.33} fill={look.hair} />)}
+          {look.style === "bun" && <circle cx={x - r * 0.72} cy={y - r * 0.62} r={r * 0.36} fill={look.hair} />}
+          {look.style === "ponytail" && <ellipse cx={x - r * 1.05} cy={y + r * 0.2} rx={r * 0.28} ry={r * 0.65} fill={look.hair} transform={`rotate(20 ${x - r * 1.05} ${y + r * 0.2})`} />}
+          <circle cx={x + r * 0.16} cy={y - r * 0.02} r={r * 0.095 * eyes} fill={C.navy} />
+          <circle cx={x + r * 0.55} cy={y - r * 0.02} r={r * 0.11 * eyes} fill={C.navy} />
+          <path d={`M${x + r * 0.2} ${y + r * 0.36} Q ${x + r * 0.38} ${y + r * 0.5} ${x + r * 0.56} ${y + r * 0.34}`} fill="none" stroke={C.navy} strokeWidth={r * 0.07} strokeLinecap="round" />
+        </g>
+      )}
       {/* Facing you: the face slides round. */}
-      <g opacity={Math.min(1, t * 1.3)} transform={`translate(${slide} 0)`}>
+      <g opacity={side > 0 ? 0 : Math.min(1, t * 1.3)} transform={`translate(${slide} 0)`}>
         <path
           d={`M${x - r * 1.0 - fx * 0.5} ${y - r * 0.05} A ${r} ${r} 0 0 1 ${x + r * 1.0 - fx * 0.5} ${y - r * 0.05} Q ${x + fx * 0.2} ${look.style === "buzz" ? y - r * 0.75 : y - r * 0.55} ${x - r * 1.0 - fx * 0.5} ${y - r * 0.05} Z`}
           fill={look.hair}
