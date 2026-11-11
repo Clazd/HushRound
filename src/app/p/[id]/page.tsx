@@ -11,19 +11,7 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Download, House, KeyRound, Pause, Play, SkipForward, Trash2, RotateCcw } from "lucide-react";
 import { Reveal } from "@/components/Reveal";
-import {
-  BelowKNotice,
-  JoinedCounter,
-  NoiseNote,
-  PrimaryButton,
-  QRPanel,
-  SecondaryButton,
-  TagChip,
-  ThemeRoot,
-  TimerRing,
-  WeatherHero,
-  formatClock,
-} from "@/components/ui";
+import { BelowKNotice, JoinedCounter, NoiseNote, PrimaryButton, QRPanel, SecondaryButton, TagChip, ThemeRoot, TimerRing, WeatherHero, formatClock, ProjectorStage, STAGE_H1, STAGE_TEXT } from "@/components/ui";
 import { Wordmark } from "@/components/Logo";
 import { BreakdownCard, ClassVoiceSection, PresenterHandOff } from "@/components/host";
 import { SealedBoard } from "@/components/sealed";
@@ -266,36 +254,35 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
   const total = view.settings.timerSec * 1000;
   return (
     <ThemeRoot theme="day">
-      <main className="grid min-h-dvh grid-cols-1 gap-8 p-8 lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)]" data-testid="projector">
-        <QRPanel url={joinUrl} code={view.joinCode} />
-        <section className="flex flex-col justify-between gap-8">
-          <div className="flex items-start justify-between gap-4">
-            <p className="text-2xl font-semibold text-fg-muted">{r.label ? `Feedback for ${r.label}` : `Round ${r.n}`}</p>
-            {corner}
-          </div>
-          <h1 className="font-heading text-[64px] font-bold leading-tight">{view.settings.mode === "presentations" ? "Rate the presentation" : (view.settings.prompt ?? "What's on your mind?")}</h1>
-          <div className="flex flex-wrap items-center gap-10">
-            {localPhase === "writing" ? (
-              <TimerRing remainingMs={writingLeft} totalMs={total} size="projector" paused={r.paused} />
-            ) : localPhase === "closing" ? (
-              <div className="space-y-2" data-testid="closing">
-                <p className="font-heading text-[64px] font-bold leading-tight">Time&apos;s up</p>
-                <p className="text-[32px]">Everyone: tap &ldquo;I&apos;m done&rdquo; on your phone.</p>
-                <p className="text-[32px] tabular text-fg-muted">{formatClock(r.closingEndsAt - now)}</p>
-              </div>
-            ) : (
-              <p className="font-heading text-[64px] font-bold" data-testid="mixing">
-                Mixing…
-              </p>
-            )}
-            <JoinedCounter joined={view.joined} large />
-          </div>
-          <div className="space-y-3">
+      <ProjectorStage qr={<QRPanel url={joinUrl} code={view.joinCode} />}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <p className={`font-semibold text-fg-muted ${STAGE_TEXT}`}>{r.label ? `Feedback for ${r.label}` : `Round ${r.n}`}</p>
+          {corner}
+        </div>
+        <h1 className={`${STAGE_H1} line-clamp-4`}>{view.settings.mode === "presentations" ? "Rate the presentation" : (view.settings.prompt ?? "What's on your mind?")}</h1>
+        <div className="mt-auto flex flex-wrap items-center gap-x-[5vmin] gap-y-[2vmin]">
+          {localPhase === "writing" ? (
+            <TimerRing remainingMs={writingLeft} totalMs={total} size="projector" paused={r.paused} />
+          ) : localPhase === "closing" ? (
+            <div className="space-y-[1vmin]" data-testid="closing">
+              <p className={STAGE_H1}>Time&apos;s up</p>
+              <p className={STAGE_TEXT}>Everyone: tap &ldquo;I&apos;m done&rdquo; on your phone.</p>
+              <p className={`tabular text-fg-muted ${STAGE_TEXT}`}>{formatClock(r.closingEndsAt - now)}</p>
+            </div>
+          ) : (
+            <p className={STAGE_H1} data-testid="mixing">
+              Mixing…
+            </p>
+          )}
+          <JoinedCounter joined={view.joined} large />
+        </div>
+        {(offline || error) && (
+          <div className="space-y-2">
             {offline && <p className="text-xl text-fg-muted">Offline. Retrying…</p>}
             {error && <p role="alert" className="text-xl text-tag-concern">{error}</p>}
           </div>
-        </section>
-      </main>
+        )}
+      </ProjectorStage>
     </ThemeRoot>
   );
 }
@@ -315,28 +302,28 @@ function HostCornerMenu(props: {
 }) {
   // Always-visible controls: an icon and a short word each, instead of a hidden list.
   const btn =
-    "inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-button)] border border-line bg-surface px-4 text-base font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50";
+    "inline-flex min-h-[max(2.75rem,5vmin)] items-center gap-2 rounded-[var(--radius-button)] border border-line bg-surface px-[max(1rem,1.6vmin)] text-[clamp(1rem,1.9vmin,1.35rem)] font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50";
   return (
     <nav className="flex flex-wrap items-center justify-end gap-2" aria-label="Host controls" data-testid="host-toolbar">
       {props.canPause && (
         <button type="button" className={btn} onClick={props.onPause} disabled={props.busy} data-testid="pause">
-          {props.paused ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />}
+          {props.paused ? <Play aria-hidden className="size-[1em]" /> : <Pause aria-hidden className="size-[1em]" />}
           {props.paused ? "Resume" : "Pause"}
         </button>
       )}
       {props.canEnd && (
         <button type="button" className={btn} onClick={props.onEnd} disabled={props.busy} data-testid="end-early">
-          <SkipForward aria-hidden className="size-4" /> {props.endLabel}
+          <SkipForward aria-hidden className="size-[1em]" /> {props.endLabel}
         </button>
       )}
       <button type="button" className={btn} onClick={props.onHostMenu} title="Opens on your own screen, not the projector" data-testid="open-host-menu">
-        <KeyRound aria-hidden className="size-4" /> Host menu
+        <KeyRound aria-hidden className="size-[1em]" /> Host menu
       </button>
       <button type="button" className={btn} onClick={props.onClose} data-testid="host-close">
-        <Trash2 aria-hidden className="size-4" /> Close
+        <Trash2 aria-hidden className="size-[1em]" /> Close
       </button>
       <Link href="/" className={btn} data-testid="home">
-        <House aria-hidden className="size-4" /> Home
+        <House aria-hidden className="size-[1em]" /> Home
       </Link>
     </nav>
   );

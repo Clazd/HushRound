@@ -3,8 +3,8 @@ import { useId } from "react";
 /**
  * The HushRound mark: a round (the class) with an H inside it (two people,
  * both unseen), joined by an amber wave: a voice that crosses from one to the
- * other and fades as it goes ("hushed"). With `animated`, the wave flows from
- * left to right. Reduced motion stops it (globals.css). Self-hosted SVG.
+ * other. With `animated`, the wave flows from left to right; reduced motion
+ * stops it (globals.css). Self-hosted SVG.
  */
 
 // One period of the wave is 14 units; the path is 4 periods long, so shifting
@@ -17,14 +17,8 @@ export function LogoMark({ size = 32, className = "", animated = false }: { size
   return (
     <svg viewBox="0 0 64 64" width={size} height={size} className={className} aria-hidden focusable="false">
       <defs>
-        {/* Strong at the speaker, fading towards the listener. */}
-        <linearGradient id={`f${id}`} x1="19" x2="45" y1="0" y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#fff" />
-          <stop offset="0.55" stopColor="#fff" stopOpacity="0.75" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0.18" />
-        </linearGradient>
         <mask id={`m${id}`} maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
-          <rect x="19" y="20" width="26" height="24" fill={`url(#f${id})`} />
+          <rect x="19" y="18" width="26" height="28" fill="#fff" />
         </mask>
       </defs>
       {/* On navy pages the round lifts a step so it stays visible (--logo-round). */}

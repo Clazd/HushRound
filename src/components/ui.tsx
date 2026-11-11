@@ -89,8 +89,8 @@ export function HomeLink({ className = "" }: { className?: string }) {
 export function JoinedCounter({ joined, large = false }: { joined: Released | null; large?: boolean }) {
   const text = joined === null ? "Joining…" : joined.value === null ? "A few joined" : `${joined.display} joined`;
   return (
-    <p className={`inline-flex items-center gap-2 tabular text-fg-muted ${large ? "text-3xl" : "text-sm"}`} data-testid="joined">
-      <Users aria-hidden className={large ? "size-8" : "size-4"} />
+    <p className={`inline-flex items-center gap-2 tabular text-fg-muted ${large ? "text-[clamp(1.25rem,3.6vmin,2.5rem)]" : "text-sm"}`} data-testid="joined">
+      <Users aria-hidden className={large ? "size-[1.1em]" : "size-4"} />
       <span>{text}</span>
     </p>
   );
@@ -105,7 +105,8 @@ export function formatClock(ms: number): string {
 
 /**
  * Circular countdown. Screen readers hear it only at 1 minute and 10 seconds
- * left (§10.8), not every second.
+ * left (§10.8), not every second. On the projector the ring scales with the
+ * screen through the `--ring` size (set by ProjectorStage).
  */
 export function TimerRing({
   remainingMs,
@@ -118,8 +119,9 @@ export function TimerRing({
   size?: "phone" | "projector";
   paused?: boolean;
 }) {
-  const px = size === "projector" ? 320 : 120;
-  const stroke = size === "projector" ? 14 : 8;
+  const projector = size === "projector";
+  const px = projector ? 320 : 120;
+  const stroke = projector ? 16 : 8;
   const r = (px - stroke) / 2;
   const c = 2 * Math.PI * r;
   const frac = totalMs > 0 ? Math.min(1, Math.max(0, remainingMs / totalMs)) : 0;
@@ -129,9 +131,10 @@ export function TimerRing({
     if (secs === 60) setAnnounce("1 minute left");
     else if (secs === 10) setAnnounce("10 seconds left");
   }, [secs]);
+  const dim = projector ? "var(--ring, 320px)" : `${px}px`;
   return (
-    <div className="relative inline-grid place-items-center" style={{ width: px, height: px }}>
-      <svg width={px} height={px} aria-hidden className="-rotate-90">
+    <div className="relative inline-grid shrink-0 place-items-center" style={{ width: dim, height: dim }}>
+      <svg viewBox={`0 0 ${px} ${px}`} width="100%" height="100%" aria-hidden className="-rotate-90">
         <circle cx={px / 2} cy={px / 2} r={r} fill="none" stroke="var(--border-subtle)" strokeWidth={stroke} />
         <circle
           cx={px / 2}
@@ -149,12 +152,17 @@ export function TimerRing({
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
           <span
-            className={`block font-heading font-bold tabular ${size === "projector" ? "text-[96px] leading-none" : "text-2xl"}`}
+            className={`block font-heading font-bold tabular ${projector ? "leading-none" : "text-2xl"}`}
+            style={projector ? { fontSize: "calc(var(--ring, 320px) * 0.28)" } : undefined}
             aria-hidden
           >
             {formatClock(remainingMs)}
           </span>
-          {paused && <span className={`block text-fg-muted ${size === "projector" ? "text-3xl" : "text-xs"}`}>Paused</span>}
+          {paused && (
+            <span className={`block text-fg-muted ${projector ? "" : "text-xs"}`} style={projector ? { fontSize: "calc(var(--ring, 320px) * 0.09)" } : undefined}>
+              Paused
+            </span>
+          )}
         </div>
       </div>
       <span className="sr-only" aria-live="polite">
@@ -164,9 +172,49 @@ export function TimerRing({
   );
 }
 
+// ---------------------------------------------------------------- projector stage
+
+/**
+ * One screen, never scrolling, on any projector, laptop or tablet.
+ * Landscape: QR on the left, `children` on the right. Portrait (a tablet held
+ * upright): `children` on top, the QR filling the rest. Sizes follow the
+ * screen (vmin), and `--ring` sets the timer's size.
+ */
+export function ProjectorStage({
+  qr,
+  children,
+  qrShare = 45,
+  testId = "projector",
+}: {
+  qr: ReactNode;
+  children: ReactNode;
+  qrShare?: number;
+  testId?: string;
+}) {
+  return (
+    <main
+      className="grid h-dvh gap-[2.5vmin] overflow-hidden p-[2.5vmin] [--ring:min(44vh,26vw)] landscape:[grid-template-columns:minmax(0,var(--qr-share))_minmax(0,var(--rest-share))] portrait:grid-rows-[auto_minmax(0,1fr)] portrait:[--ring:min(18vh,30vw)]"
+      style={{ ["--qr-share" as string]: `${qrShare}fr`, ["--rest-share" as string]: `${100 - qrShare}fr` }}
+      data-testid={testId}
+    >
+      {qr}
+      <section className="flex min-h-0 flex-col gap-[3vmin] portrait:order-first">{children}</section>
+    </main>
+  );
+}
+
+/** Projector heading that scales with the screen. */
+export const STAGE_H1 = "font-heading font-bold leading-[1.1] text-[clamp(1.75rem,6vmin,4.5rem)]";
+/** Projector body text that scales with the screen. */
+export const STAGE_TEXT = "text-[clamp(1.125rem,3.2vmin,2.25rem)]";
+
 // ---------------------------------------------------------------- QR panel
 
-/** QR code generated in the browser (no third-party service), with the mark in its centre and the text code under it. */
+/**
+ * QR code generated in the browser (no third-party service), with the mark in
+ * its centre and the text code under it. It grows to fill its grid cell and
+ * always leaves room for the code.
+ */
 export function QRPanel({ url, code }: { url: string; code: string }) {
   const svg = useMemo(() => {
     try {
@@ -176,17 +224,20 @@ export function QRPanel({ url, code }: { url: string; code: string }) {
     }
   }, [url]);
   return (
-    <figure className="flex h-full flex-col items-center justify-center gap-6 rounded-[var(--radius-card)] bg-surface p-8 elevated" data-testid="qr-panel">
-      <div
-        className="aspect-square h-[min(56vh,100%)] max-h-[56vh] min-h-[45vh] rounded-xl bg-white p-3 [&>svg]:h-full [&>svg]:w-full"
-        role="img"
-        aria-label={`QR code to join. Or go to ${url.replace(/^https?:\/\//, "").replace(/\/j\/.*/, "/join")} and enter code ${code}.`}
-        data-testid="qr"
-        dangerouslySetInnerHTML={{ __html: svg }}
-      />
-      <figcaption className="text-center">
-        <span className="block text-2xl text-fg-muted">Scan, or enter this code</span>
-        <span className="font-heading text-6xl font-bold tracking-[0.2em] tabular" data-testid="join-code">
+    <figure className="flex h-full min-h-0 flex-col items-center justify-center gap-[2vmin] rounded-[var(--radius-card)] bg-surface p-[3vmin] elevated" data-testid="qr-panel">
+      <div className="grid min-h-0 w-full flex-1 place-items-center [container-type:size]">
+        <div
+          className="aspect-square rounded-xl bg-white p-[1.5vmin] [&>svg]:h-full [&>svg]:w-full"
+          style={{ width: "min(100cqw, 100cqh)" }}
+          role="img"
+          aria-label={`QR code to join. Or go to ${url.replace(/^https?:\/\//, "").replace(/\/j\/.*/, "/join")} and enter code ${code}.`}
+          data-testid="qr"
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
+      </div>
+      <figcaption className="shrink-0 text-center">
+        <span className="block text-fg-muted text-[clamp(1rem,2.6vmin,1.75rem)]">Scan, or enter this code</span>
+        <span className="block font-heading font-bold leading-tight tracking-[0.2em] tabular text-[clamp(2rem,7.5vmin,4.5rem)]" data-testid="join-code">
           {code}
         </span>
       </figcaption>

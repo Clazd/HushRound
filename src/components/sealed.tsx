@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check, Copy, Download, Eye, KeyRound, Lock, LockOpen } from "lucide-react";
 import QRCode from "qrcode";
-import { JoinedCounter, NoiseNote, PrimaryButton, QRPanel, SecondaryButton, TagChip } from "@/components/ui";
+import { JoinedCounter, NoiseNote, PrimaryButton, QRPanel, SecondaryButton, TagChip, ProjectorStage, STAGE_H1, STAGE_TEXT } from "@/components/ui";
 import { Wordmark } from "@/components/Logo";
 import type { OpenedSealed } from "@/lib/client/sealed";
 import { hostShareStore, pendingRepShareStore } from "@/lib/client/storage";
@@ -47,23 +47,20 @@ export function SealedBoard({ view, joinUrl, corner }: { view: HostView; joinUrl
     );
   }
   return (
-    <main className="grid min-h-dvh grid-cols-1 gap-8 p-8 lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)]" data-testid="projector">
-      <QRPanel url={joinUrl} code={view.joinCode} />
-      <section className="flex flex-col justify-between gap-8">
-        <div className="flex items-start justify-between gap-4">
-          <p className="text-2xl font-semibold text-fg-muted">Sealed course feedback</p>
-          {corner}
-        </div>
-        <h1 className="font-heading text-[64px] font-bold leading-tight">{view.settings.prompt ?? "How was this course?"}</h1>
-        <p className="flex items-start gap-3 text-[32px]" data-testid="sealed-rule">
-          <Lock aria-hidden className="mt-2 size-8 shrink-0 text-accent-text" />
-          {sealedRule(s.unsealAfter)}
-        </p>
-        <div className="flex flex-wrap items-center gap-10">
-          <JoinedCounter joined={view.joined} large />
-        </div>
-      </section>
-    </main>
+    <ProjectorStage qr={<QRPanel url={joinUrl} code={view.joinCode} />}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className={`font-semibold text-fg-muted ${STAGE_TEXT}`}>End of term feedback</p>
+        {corner}
+      </div>
+      <h1 className={`${STAGE_H1} line-clamp-4`}>{view.settings.prompt ?? "How was this course?"}</h1>
+      <p className={`flex items-start gap-3 ${STAGE_TEXT}`} data-testid="sealed-rule">
+        <Lock aria-hidden className="mt-[0.15em] size-[1.1em] shrink-0 text-accent-text" />
+        {sealedRule(s.unsealAfter)}
+      </p>
+      <div className="mt-auto">
+        <JoinedCounter joined={view.joined} large />
+      </div>
+    </ProjectorStage>
   );
 }
 
