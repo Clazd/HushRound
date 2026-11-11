@@ -63,8 +63,7 @@ export default function NewCompare() {
           </p>
           <h1 className="font-heading text-3xl font-bold">Compare two sections</h1>
           <p className="text-fg-muted">
-            You and another professor teaching the same course find out which topics <em>both</em> sections struggled with, and nothing
-            else. It runs in your two browsers with private set intersection; HushRound only passes on random-looking points.
+            You and a colleague find out which topics <em>both</em> classes struggled with. Nothing else is shared.
           </p>
         </header>
 
@@ -96,7 +95,7 @@ export default function NewCompare() {
             {(
               [
                 ["items", "The shared topics", "“Both sections: Slide 14, Slide 22.”"],
-                ["count", "Only how many", "“2 topics in common.” (PSI-cardinality)"],
+                ["count", "Only how many", "“2 topics in common.”"],
               ] as const
             ).map(([value, title, text2]) => (
               <button
@@ -115,10 +114,6 @@ export default function NewCompare() {
           </div>
         </fieldset>
 
-        <p className="text-sm text-fg-muted">
-          Limit: each side picks at most 5 topics, and each side sees how many the other picked, so nobody can submit every topic to
-          learn the other&apos;s whole list.
-        </p>
         {error && (
           <p role="alert" className="text-tag-concern">
             {error}

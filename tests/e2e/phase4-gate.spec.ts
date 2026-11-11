@@ -7,7 +7,6 @@ test("SP15 Class Gate: ask, insult rejected, batch release, vote, only approved 
   const urls: string[] = [];
   recordRequests(context, urls);
   await page.goto("/new?mode=live");
-  await page.getByTestId("live-gate").click();
   await page.getByText("More options").click();
   await page.getByRole("spinbutton").first().fill("3");
   await page.getByTestId("start").click();
@@ -56,7 +55,6 @@ test("SP15 Class Gate: ask, insult rejected, batch release, vote, only approved 
   for (const ph of phones) {
     await ph.page.getByTestId("class-question").first().getByTestId("vote-a").click();
     await ph.page.getByTestId("class-question").nth(1).getByTestId("vote-d").click();
-    await ph.page.getByTestId("preset").first().getByTestId("vote-d").click();
   }
   expect(new Set(voteBodies).size).toBe(1); // every vote request has the same size
 
@@ -65,7 +63,7 @@ test("SP15 Class Gate: ask, insult rejected, batch release, vote, only approved 
   await expect(phones[0].page.getByTestId("class-question")).toHaveCount(0, { timeout: 40_000 });
   const board = await page.getByTestId("gate-board").textContent();
   for (const item of await page.getByTestId("approved-item").allTextContents()) {
-    expect(shown.some((q) => item.includes(q)) || /pace is too fast|lost on the current part/.test(item)).toBe(true);
+    expect(shown.some((q) => item.includes(q))).toBe(true);
   }
   expect(board).not.toContain("idiot");
   expect(thirdParty(urls, baseURL!)).toEqual([]);

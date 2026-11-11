@@ -311,8 +311,8 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
               <h1 className="font-heading text-3xl font-bold">Thanks. You&apos;re done.</h1>
               <p className="text-fg-muted">
                 {view.mode === "presentations"
-                  ? "Everyone's feedback is mixed and goes to the presenter together."
-                  : "Everyone's comments are revealed together on the big screen."}
+                  ? "The presenter gets everyone's feedback together."
+                  : "All comments appear together on the big screen."}
               </p>
             </>
           ) : (
@@ -344,8 +344,8 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
           <h1 className="font-heading text-3xl font-bold">{phase === "mixing" ? "Mixing…" : "Round finished"}</h1>
           <p className="text-fg-muted">
             {view.mode === "presentations"
-              ? "The presenter gets everyone's feedback together, shuffled, with no names."
-              : "Look at the big screen. Everyone's comments are shuffled and shown together."}
+              ? "The presenter gets everyone's feedback together, with no names."
+              : "Look at the big screen."}
           </p>
         </section>
       </Shell>
@@ -367,7 +367,7 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
       <p className="text-center text-sm text-fg-muted">
         {sealing
           ? "Sealing on your phone…"
-          : "Everyone taps the same button, with or without a comment. Your phone encrypts it before sending; text you haven't checked isn't sent."}
+          : "Everyone taps this, with or without a comment."}
       </p>
     </div>
   ) : null;
@@ -416,8 +416,8 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
           {sealedSend}
           <p className="text-xs text-fg-muted">
             {view.sealed
-              ? "Your words are rewritten so your style doesn't give you away. The rewrite happens before sealing, so our AI provider sees the text; it may keep it for up to 30 days for abuse monitoring and doesn't use it for training. HushRound only ever stores the sealed version."
-              : "Your words are rewritten so your style doesn't give you away. Our AI provider may keep text for up to 30 days for abuse monitoring and doesn't use it for training. HushRound deletes everything tonight."}
+              ? "Reworded by AI so your writing style stays private. The AI service may keep a copy for a while."
+              : "Reworded by AI so your writing style stays private. The AI service may keep a copy for a while; HushRound deletes it tonight."}
           </p>
         </section>
       ) : stage === "check" && check ? (

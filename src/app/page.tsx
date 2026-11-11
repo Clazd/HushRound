@@ -7,10 +7,10 @@ import { Wordmark } from "@/components/Logo";
 import { PrimaryButton, ThemeRoot, TrustLine } from "@/components/ui";
 
 const MODES = [
-  { key: "timed", title: "Timed", text: "Feedback after a lesson. Comments are mixed and revealed together.", icon: Timer, ready: true },
-  { key: "live", title: "Live signals", text: "“I'm lost” and “Too fast” taps, or Class Gate: questions the class approves.", icon: Radio, ready: true },
-  { key: "presentations", title: "Presentations", text: "Peer feedback after student presentations.", icon: Presentation, ready: true },
-  { key: "sealed", title: "Sealed", text: "End-of-term feedback, sealed until grades are out.", icon: Lock, ready: true },
+  { key: "timed", title: "After class", text: "Students write, and all comments appear together.", icon: Timer, ready: true },
+  { key: "live", title: "Live questions", text: "During class. You see only the questions the class agrees with.", icon: Radio, ready: true },
+  { key: "presentations", title: "Presentations", text: "Students rate each presenter.", icon: Presentation, ready: true },
+  { key: "sealed", title: "End of term", text: "Course feedback, locked until grades are out.", icon: Lock, ready: true },
 ] as const;
 
 /** H1 Home. "Start a round" → Setup → QR: two taps. */
@@ -25,8 +25,7 @@ export default function Home() {
           </p>
           <h1 className="font-heading text-4xl font-bold leading-tight md:text-6xl">Say it straight. Stay unseen.</h1>
           <p className="max-w-2xl text-lg text-fg-muted">
-            Anonymous classroom feedback. Students scan a code, write, and their words are rewritten, mixed and revealed
-            together, so nobody can tell who said what.
+            Anonymous classroom feedback. Students scan a code and write. Nobody can tell who said what.
           </p>
           <TrustLine />
         </header>

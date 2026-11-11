@@ -105,15 +105,12 @@ export const CONFIG = {
   gate: {
     /** Share of VOTERS that must agree (owner's decision 1 and 4). */
     questionTau: 0.5,
-    presetTau: 0.3,
     /** Owner's decision 5 (option A): at most 5 approved questions per session, shown with "~N% agree". */
     maxApprovals: 5,
     /** Owner's decision 6: below this (noisy) joined count, decisions use gateDecisionSmall. */
     smallClassBelow: 60,
     /** How long a released question can be voted on. */
     voteWindowSec: intEnv("HUSHROUND_GATE_VOTE_SEC", 180),
-    /** Presets ("too fast", "lost") are decided once per period, then their votes start over. */
-    presetResetSec: intEnv("HUSHROUND_GATE_PRESET_RESET_SEC", 180),
     /** Questions a device may add per release window, and limits on what is waiting / open. */
     asksPerWindow: 2,
     maxPooled: 60,

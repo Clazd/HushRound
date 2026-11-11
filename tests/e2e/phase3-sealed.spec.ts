@@ -15,7 +15,7 @@ test("SP9 + SP10: sealed course feedback, opened early by professor + class rep"
   // H2: sealed setup, grades published in 20 days.
   await page.goto("/");
   await page.getByTestId("mode-sealed").click();
-  await expect(page.getByTestId("mode-name")).toHaveText("Sealed");
+  await expect(page.getByTestId("mode-name")).toHaveText("End of term");
   await page.getByTestId("unseal-date").fill(isoDay(Date.now() + 20 * 86400_000));
   await page.getByText("More options").click();
   await page.getByRole("spinbutton").first().fill("3");
@@ -83,7 +83,7 @@ test("SP9 + SP10: sealed course feedback, opened early by professor + class rep"
 
   // Before the date: the server's share is not released; one share can't open it.
   await expect(page.getByTestId("unseal")).toBeVisible();
-  await expect(page.getByTestId("share-status")).toContainText("HushRound's share is released on");
+  await expect(page.getByTestId("share-status")).toContainText("HushRound's key is ready on");
   await expect(page.getByTestId("unseal-button")).toBeDisabled();
   // Early path: professor + class rep.
   await page.getByTestId("paste-share").fill(repShare);

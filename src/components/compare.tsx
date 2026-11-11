@@ -11,7 +11,7 @@ export function TopicPicker({ topics, chosen, onChange }: { topics: string[]; ch
     <fieldset>
       <legend className="mb-1 font-heading text-lg font-semibold">Topics your section struggled with</legend>
       <p className="mb-3 text-sm text-fg-muted">
-        At most {PSI_MAX_ITEMS}. {chosen.length} of {PSI_MAX_ITEMS} chosen. Your choices never leave this device in readable form.
+        Up to {PSI_MAX_ITEMS} ({chosen.length} chosen). The other professor never sees your choices.
       </p>
       <div className="flex flex-wrap gap-2" data-testid="topic-picker">
         {topics.map((t) => {
@@ -46,7 +46,7 @@ export function CompareResult({ outcome }: { outcome: CompareOutcome }) {
           <p className="font-heading text-5xl font-bold" data-testid="compare-count">
             {outcome.count === 0 ? "None in common" : `${outcome.count} in common`}
           </p>
-          <p className="text-sm text-fg-muted">Count-only mode: neither of you learns which topics they are.</p>
+          <p className="text-sm text-fg-muted">Neither of you learns which topics they are.</p>
         </>
       ) : outcome.items.length === 0 ? (
         <p className="font-heading text-3xl font-bold" data-testid="compare-none">
@@ -65,7 +65,7 @@ export function CompareResult({ outcome }: { outcome: CompareOutcome }) {
         </>
       )}
       <p className="text-sm text-fg-muted">
-        Nothing else was revealed: not the other section&apos;s other topics, and HushRound saw only random-looking points.
+        Nothing else is shared.
       </p>
     </section>
   );

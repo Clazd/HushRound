@@ -63,9 +63,9 @@ export default function OpenSealed({ params }: { params: Promise<{ id: string }>
     } catch (err) {
       setError(
         err instanceof NotEnoughShares
-          ? "Two different key shares are needed."
+          ? "Two different keys are needed."
           : err instanceof WrongShares
-            ? "These shares don't open this session. Check the code."
+            ? "This key doesn't open these results. Check it and try again."
             : "Couldn't open the results.",
       );
     }
@@ -75,15 +75,15 @@ export default function OpenSealed({ params }: { params: Promise<{ id: string }>
   function exportPdf() {
     if (!data || !result) return;
     const lines: PdfLine[] = [
-      { text: "HushRound sealed course feedback", size: 22, bold: true },
+      { text: "HushRound end-of-term feedback", size: 22, bold: true },
       { text: `Opened ${new Date().toLocaleString("en-GB")}`, size: 10, color: [0.29, 0.333, 0.471] },
     ];
     if (result.averages) {
-      lines.push({ text: "Course ratings (out of 5, with privacy noise)", size: 14, bold: true, gapBefore: 14 });
+      lines.push({ text: "Course ratings (out of 5, approximate)", size: 14, bold: true, gapBefore: 14 });
       for (const [k, v] of Object.entries(result.averages)) lines.push({ text: `${k}: ${v.display}`, size: 12 });
     }
     lines.push({ text: data.prompt ?? "Comments", size: 14, bold: true, gapBefore: 14 });
-    if (!result.comments) lines.push({ text: "Not enough responses to protect anonymity." });
+    if (!result.comments) lines.push({ text: "Not enough responses to show." });
     else
       result.comments.forEach((c, i) => {
         lines.push({ text: `${i + 1}. [${TAG_LABELS[c.tag]}]`, size: 10, bold: true, gapBefore: 8 });
@@ -116,19 +116,19 @@ export default function OpenSealed({ params }: { params: Promise<{ id: string }>
         {state === "ready" && data && !result && (
           <section className="space-y-5 rounded-[var(--radius-card)] bg-surface p-6 elevated" data-testid="unseal">
             <p>
-              Any two of three key shares open the results. Sealed until <strong>{sealedDate(data.unsealAfter)}</strong>.
+              Locked until <strong>{sealedDate(data.unsealAfter)}</strong>. Two keys open it.
             </p>
             <ul className="space-y-1 text-fg-muted" data-testid="share-status">
-              <li>{hostShare ? "✓ Your share is on this device." : "✗ Your share isn't on this device (paste it from your backup)."}</li>
+              <li>{hostShare ? "✓ Your key is on this device." : "✗ Your key isn't on this device. Paste it from your backup."}</li>
               <li>
                 {data.serverShare
-                  ? "✓ HushRound's share has been released (the date has passed)."
-                  : `✗ HushRound's share is released on ${sealedDate(data.unsealAfter)}.`}
+                  ? "✓ HushRound's key is ready (the date has passed)."
+                  : `✗ HushRound's key is ready on ${sealedDate(data.unsealAfter)}.`}
               </li>
             </ul>
             {shares.length < 2 && (
               <label className="block">
-                <span className="block font-medium">{hostShare ? "Your class rep's share (to open early, with their agreement)" : "Another share"}</span>
+                <span className="block font-medium">{hostShare ? "Your class rep's key (to open early)" : "Another key"}</span>
                 <textarea
                   value={pasted}
                   onChange={(e) => setPasted(e.target.value)}
@@ -147,10 +147,7 @@ export default function OpenSealed({ params }: { params: Promise<{ id: string }>
             <PrimaryButton onClick={open} disabled={busy || shares.length < 2} data-testid="unseal-button">
               <LockOpen aria-hidden className="size-4" /> {busy ? "Opening…" : "Open results"}
             </PrimaryButton>
-            <p className="text-sm text-fg-muted">
-              Decryption happens in this browser. The shares are never sent anywhere. After opening, HushRound keeps the encrypted data 7
-              more days (never beyond 60 days in total).
-            </p>
+            <p className="text-sm text-fg-muted">Deleted 7 days after you open it.</p>
           </section>
         )}
 

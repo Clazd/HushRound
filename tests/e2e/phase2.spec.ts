@@ -79,7 +79,7 @@ test("SP5 + SP8: Class Voice, co-sign and a safe breakdown", async ({ browser, p
   await expect(page.getByTestId("cosign-count")).toHaveCount(0);
   await expect(page.getByTestId("cosign-count")).toHaveCount(1, { timeout: 25_000 });
   await expect(page.getByTestId("cosign-count")).toContainText(/(~\d+|few) agree/);
-  await expect(students[0].page.getByText("Co-signing is closed")).toBeVisible({ timeout: 10_000 });
+  await expect(students[0].page.getByText("Voting is closed")).toBeVisible({ timeout: 10_000 });
 
   expect(thirdParty(urls, baseURL!)).toEqual([]);
   for (const s of students) await s.ctx.close();
@@ -88,8 +88,8 @@ test("SP5 + SP8: Class Voice, co-sign and a safe breakdown", async ({ browser, p
 test("SP6: live signals are pooled, released in batches, with a cooldown", async ({ browser, page, context, baseURL }) => {
   const urls: string[] = [];
   recordRequests(context, urls);
-  await page.goto("/");
-  await page.getByTestId("mode-live").click();
+  // The tap buttons are no longer on the website; they stay reachable for the report at /new?mode=signals.
+  await page.goto("/new?mode=signals");
   await expect(page.getByTestId("mode-name")).toHaveText("Live signals");
   await page.getByTestId("start").click();
   await expect(page.getByTestId("live-board")).toBeVisible();

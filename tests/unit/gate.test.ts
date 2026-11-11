@@ -8,7 +8,7 @@ import { CONFIG } from "@/lib/config";
 import { isReleased } from "@/lib/privacy/release";
 import { aboveThreshold, startRun } from "@/lib/privacy/svt";
 import { isAbusive } from "@/lib/rewrite/abuse";
-import { ask, PRESETS, setGateNoise, vote } from "@/lib/session/gate";
+import { ask, setGateNoise, vote } from "@/lib/session/gate";
 import type { SessionDoc } from "@/lib/session/model";
 import { createSession, joinSession, loadAndAdvance, tokenHash } from "@/lib/session/service";
 import { setStore } from "@/lib/store";
@@ -42,12 +42,12 @@ describe("SP15 Class Gate: the mix (questions never shown alone or at once)", ()
     await ask(store, doc, tokens[0], q("Q-one"));
     await ask(store, doc, tokens[1], q("Q-two"));
     let d = await load(doc.id, t0 + WIN + 1);
-    expect(d.gate!.open.filter((x) => !x.preset)).toHaveLength(0); // only 2 waiting
+    expect(d.gate!.open).toHaveLength(0); // only 2 waiting
     await ask(store, d, tokens[2], q("Q-three"));
     d = await load(doc.id, t0 + WIN + 2);
-    expect(d.gate!.open.filter((x) => !x.preset)).toHaveLength(0); // window not over yet
+    expect(d.gate!.open).toHaveLength(0); // window not over yet
     d = await load(doc.id, t0 + 2 * WIN + 5);
-    expect(d.gate!.open.filter((x) => !x.preset)).toHaveLength(3); // released together
+    expect(d.gate!.open).toHaveLength(3); // released together
   });
 
   it("random retention: with 6 waiting, the batch size varies and is never below 3", async () => {
@@ -58,7 +58,7 @@ describe("SP15 Class Gate: the mix (questions never shown alone or at once)", ()
       const { doc, tokens, t0 } = await gateSession(6);
       for (let i = 0; i < 6; i++) await ask(store, doc, tokens[i], q(`Q${i}`));
       const d = await load(doc.id, t0 + WIN + 1);
-      const n = d.gate!.open.filter((x) => !x.preset).length;
+      const n = d.gate!.open.length;
       expect(n).toBeGreaterThanOrEqual(3);
       expect(d.gate!.pooled).toBe(6 - n);
       sizes.add(n);
@@ -75,7 +75,7 @@ describe("SP15 Class Gate: the mix (questions never shown alone or at once)", ()
       const { doc, tokens, t0 } = await gateSession(3);
       for (let i = 0; i < 3; i++) await ask(store, doc, tokens[i], q(`Q${i}`));
       const d = await load(doc.id, t0 + WIN + 1);
-      if (d.gate!.open.filter((x) => !x.preset)[0].bullets[0] === "Q0") firstStaysFirst++;
+      if (d.gate!.open[0].bullets[0] === "Q0") firstStaysFirst++;
     }
     // Uniform shuffle: 1/3 expected (≈40 of 120); far from "always".
     expect(firstStaysFirst).toBeGreaterThan(20);
@@ -109,7 +109,7 @@ describe("SP15 Class Gate: approval (Sparse Vector Technique)", () => {
     const { doc, tokens, t0 } = await gateSession(12, Date.now(), 5);
     for (let i = 0; i < 3; i++) await ask(store, doc, tokens[i], q(`Can you redo slide ${12 + i}?`));
     let d = await load(doc.id, t0 + WIN + 1);
-    const [few, enough] = d.gate!.open.filter((x) => !x.preset);
+    const [few, enough] = d.gate!.open;
     // 4 agree: below k = 5 voters. The other: 5 agree + 1 skip (a skip is not a voter).
     for (let i = 0; i < 4; i++) await vote(store, d, tokens[i], few.id, "a");
     for (let i = 0; i < 5; i++) await vote(store, d, tokens[i], enough.id, "a");
@@ -123,7 +123,7 @@ describe("SP15 Class Gate: approval (Sparse Vector Technique)", () => {
     expect(d.budget.spent).toBeCloseTo(CONFIG.epsilon.joined + CONFIG.epsilon.gateDecisionSmall + CONFIG.epsilon.gatePercent);
     // Both questions and all their votes are gone.
     expect((await store.keys(`s:${doc.id}:gate:votes:`)).length).toBe(0);
-    expect(d.gate!.open.filter((x) => !x.preset)).toHaveLength(0); // all three windows ended
+    expect(d.gate!.open).toHaveLength(0); // all three windows ended
   });
 
   it("a failing question can't be pushed through by checking: 1000 windows, one decision, one run's ε", async () => {
@@ -136,7 +136,7 @@ describe("SP15 Class Gate: approval (Sparse Vector Technique)", () => {
     const { doc, tokens, t0 } = await gateSession(10, Date.now(), 3);
     for (let i = 0; i < 3; i++) await ask(store, doc, tokens[i], q(`Bad idea ${i}`));
     let d = await load(doc.id, t0 + WIN + 1);
-    const target = d.gate!.open.find((x) => !x.preset)!;
+    const target = d.gate!.open[0];
     for (let i = 0; i < 10; i++) await vote(store, d, tokens[i], target.id, "d");
     let t = t0 + WIN + 1;
     for (let c = 0; c < 1000; c++) {
@@ -165,7 +165,7 @@ describe("SP15 Class Gate: approval (Sparse Vector Technique)", () => {
         for (let i = 0; i < 3; i++) await ask(store, d, tokens[(round * 3 + i) % devices], q(`Round ${round} question ${i}`));
         t += WIN + 1;
         d = await load(doc.id, t);
-        for (const item of d.gate!.open.filter((x) => !x.preset)) for (const tk of tokens.slice(0, 6)) await vote(store, d, tk, item.id, "a");
+        for (const item of d.gate!.open) for (const tk of tokens.slice(0, 6)) await vote(store, d, tk, item.id, "a");
         t += CONFIG.gate.voteWindowSec * 1000 + 1;
         d = await load(doc.id, t);
       }
@@ -231,7 +231,7 @@ describe("SP15 Class Gate: what each side sees and keeps", () => {
     const { doc, tokens, t0 } = await gateSession(5);
     for (let i = 0; i < 3; i++) await ask(store, doc, tokens[i], q(`GONE${i} question`));
     let d = await load(doc.id, t0 + WIN + 1);
-    for (const item of d.gate!.open.filter((x) => !x.preset)) await vote(store, d, tokens[4], item.id, "d");
+    for (const item of d.gate!.open) await vote(store, d, tokens[4], item.id, "d");
     expect(store.dumpAll()).toMatch(/GONE/);
     d = await load(doc.id, t0 + WIN + 1 + CONFIG.gate.voteWindowSec * 1000 + 1);
     expect(store.dumpAll()).not.toMatch(/GONE/);

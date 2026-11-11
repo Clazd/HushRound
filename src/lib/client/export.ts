@@ -21,7 +21,7 @@ export function resultsPdfLines(view: HostView): PdfLine[] {
   const shown = TAGS.filter((t) => b.aggregates.tags[t].value !== null);
   if (shown.length > 0) {
     lines.push({ text: shown.map((t) => `${TAG_LABELS[t]} ${b.aggregates.tags[t].display}`).join("   "), size: 11, gapBefore: 6 });
-    lines.push({ text: "Numbers include a little random noise to protect individuals.", size: 9, color: [0.29, 0.333, 0.471] });
+    lines.push({ text: "Numbers are approximate, to protect privacy.", size: 9, color: [0.29, 0.333, 0.471] });
   }
   if (b.voice.length > 0) {
     lines.push({ text: "Class Voice", size: 14, bold: true, gapBefore: 16 });

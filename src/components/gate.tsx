@@ -6,8 +6,8 @@
  * approved items, so it can't show anything else.
  */
 import { useState } from "react";
-import { Check, Gauge, HelpCircle, Megaphone, MessageCircleQuestion, ThumbsDown, ThumbsUp, X } from "lucide-react";
-import { CommentBox, FlagBanner, formatClock, JoinedCounter, NoiseNote, PrimaryButton, PrivacyCheckCard, QRPanel, SecondaryButton, TrustLine } from "@/components/ui";
+import { Check, Megaphone, MessageCircleQuestion, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { CommentBox, FlagBanner, formatClock, JoinedCounter, PrimaryButton, PrivacyCheckCard, QRPanel, SecondaryButton, TrustLine } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import type { HostView, RewriteResponse, StudentView } from "@/lib/client/types";
 import { CONFIG } from "@/lib/config";
@@ -96,7 +96,7 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
     if (res.ok) {
       setDraft("");
       setCheck(null);
-      setNotice("Your question is waiting to be mixed with others. It appears to the class in a batch, not on its own.");
+      setNotice("Sent. It will appear together with other questions, so nobody knows it's yours.");
     } else setError(res.error);
   }
 
@@ -109,31 +109,14 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
     );
   }
 
-  const presets = g.open.filter((q) => q.preset);
-  const questions = g.open.filter((q) => !q.preset);
+  const questions = g.open;
   return (
     <div className="space-y-8" data-testid="gate">
       {g.limitReached && (
         <p role="status" className="rounded-[var(--radius-input)] border-l-4 border-accent bg-surface p-3 text-sm" data-testid="gate-limit">
-          Question limit reached for this session. You can still ask and vote, but nothing more goes to the screen.
+          The screen is full for this session. You can still vote.
         </p>
       )}
-
-      <section className="space-y-3" aria-labelledby="right-now">
-        <h2 id="right-now" className="flex items-center gap-2 font-heading text-xl font-bold">
-          <Gauge aria-hidden className="size-5" /> Right now
-        </h2>
-        {presets.map((p) => (
-          <article key={p.id} className="space-y-3 rounded-[var(--radius-card)] bg-surface p-4" data-testid="preset">
-            <p className="font-heading text-lg font-semibold">{p.bullets[0]}</p>
-            <VoteButtons value={votes[p.id]} onVote={(v) => castVote(p.id, v)} skip={false} />
-          </article>
-        ))}
-        <p className="text-xs text-fg-muted">
-          Decided every few minutes ({formatClock(g.presetResetAt - now)} left), then votes start over. It reaches the screen when about{" "}
-          {Math.round(CONFIG.gate.presetTau * 100)}% of the students who vote agree.
-        </p>
-      </section>
 
       <section className="space-y-3" aria-labelledby="class-questions">
         <h2 id="class-questions" className="flex items-center gap-2 font-heading text-xl font-bold">
@@ -141,7 +124,7 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
         </h2>
         {questions.length === 0 ? (
           <p className="text-fg-muted" data-testid="no-questions">
-            None yet. Questions appear in batches of at least {CONFIG.live.minTaps}, so nobody can tell who just asked.
+            None yet.
           </p>
         ) : (
           questions.map((q) => (
@@ -152,20 +135,14 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
                 </p>
               ))}
               <VoteButtons value={votes[q.id]} onVote={(v) => castVote(q.id, v)} />
-              {q.endsAt && <p className="text-xs tabular text-fg-muted">{formatClock(q.endsAt - now)} left to vote</p>}
+              {q.endsAt && <p className="text-xs tabular text-fg-muted">{formatClock(q.endsAt - now)} left</p>}
             </article>
           ))
         )}
-        <p className="text-xs text-fg-muted">
-          A question reaches the professor&apos;s screen only if at least {view.k} people vote and about half of them agree. No counts are
-          shown while you vote.
-        </p>
+        <p className="text-xs text-fg-muted">If about half the voters agree, it goes on the big screen.</p>
       </section>
 
-      <section className="space-y-3" aria-labelledby="ask">
-        <h2 id="ask" className="flex items-center gap-2 font-heading text-xl font-bold">
-          <HelpCircle aria-hidden className="size-5" /> Ask the class
-        </h2>
+      <section className="space-y-3" aria-label="Ask a question">
         {stage === "check" && check ? (
           <div className="space-y-4" data-testid="gate-check">
             <h3 className="font-heading text-lg font-bold">This is what the class will see</h3>
@@ -186,7 +163,7 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
           </div>
         ) : (
           <>
-            <CommentBox label="Ask the class something…" value={draft} onChange={setDraft} maxLength={CONFIG.maxInputChars} />
+            <CommentBox label="Ask a question" value={draft} onChange={setDraft} maxLength={CONFIG.maxInputChars} />
             <PrimaryButton full onClick={runCheck} disabled={!draft.trim() || stage !== "write"} data-testid="gate-check-privacy">
               {stage === "checking" ? "Checking privacy…" : stage === "sending" ? "Sending…" : "Check privacy"}
             </PrimaryButton>
@@ -202,10 +179,7 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
             {error}
           </p>
         )}
-        <p className="text-xs text-fg-muted">
-          Your words are rewritten so your style doesn&apos;t give you away. Questions that insult anyone are not posted. Our AI provider
-          may keep text for up to 30 days for abuse monitoring and doesn&apos;t use it for training.
-        </p>
+        <p className="text-xs text-fg-muted">Your words are reworded so your writing style stays private.</p>
       </section>
     </div>
   );
@@ -229,14 +203,14 @@ export function GateBoard({ view, joinUrl, corner }: { view: HostView; joinUrl: 
         </div>
         {items.length === 0 ? (
           <p className="text-[32px] text-fg-muted" data-testid="gate-empty">
-            Nothing yet. Ask and vote on your phone: only what the class approves appears here.
+            Scan to ask and vote. Questions the class agrees with appear here.
           </p>
         ) : (
           <ul className="space-y-5" data-testid="gate-approved">
             {items.map((a) => (
               <li key={a.id} className="rounded-[var(--radius-card)] bg-surface p-6 elevated" data-testid="approved-item">
                 <p className="flex items-center gap-2 text-xl font-semibold text-fg-muted">
-                  <Megaphone aria-hidden className="size-6" /> {a.preset ? "The class says" : "The class asks"}
+                  <Megaphone aria-hidden className="size-6" /> The class asks
                 </p>
                 {a.bullets.map((b, i) => (
                   <p key={i} className="text-[36px] leading-snug">
@@ -253,16 +227,8 @@ export function GateBoard({ view, joinUrl, corner }: { view: HostView; joinUrl: 
         )}
         <div className="mt-auto space-y-2 text-2xl text-fg-muted">
           <p data-testid="gate-status">
-            {g.ended
-              ? "Session ended."
-              : g.limitReached
-                ? "Question limit reached for this session. Start a new session for more."
-                : `${g.approved.length} approved so far · up to ${g.smallClass ? "about 3" : g.maxApprovals} per session`}
+            {g.ended ? "Session ended." : g.limitReached ? "The screen is full for this session. Start a new session for more." : ""}
           </p>
-          {g.smallClass && !g.limitReached && (
-            <p className="text-xl">Small class: each decision uses more of the privacy budget so it stays reliable, so fewer questions fit.</p>
-          )}
-          <NoiseNote className="!text-xl" />
         </div>
         <div className="flex flex-wrap items-center gap-8">
           <JoinedCounter joined={view.joined} large />

@@ -31,7 +31,8 @@ export default function Setup() {
   const [liveTally, setLiveTally] = useState<"single" | "two-server" | "alert">("single");
   const [alertPercent, setAlertPercent] = useState<number>(CONFIG.twoServer.defaultAlertPercent);
   const [stage, setStage] = useState<string | null>(null);
-  const [gate, setGate] = useState(false);
+  // Live mode is Class Gate (ask + vote). The old tap buttons stay reachable only at /new?mode=signals (for the report).
+  const [gate, setGate] = useState(true);
   // The two-server options only appear when this deployment has a Server B (owner's decision: one server by default).
   const [twoServer, setTwoServer] = useState(false);
   useEffect(() => {
@@ -44,9 +45,10 @@ export default function Setup() {
   useEffect(() => {
     const m = new URLSearchParams(window.location.search).get("mode");
     if (m === "live" || m === "presentations") setMode(m);
-    if (m === "gate") {
+    if (m === "gate") setMode("live");
+    if (m === "signals") {
       setMode("live");
-      setGate(true);
+      setGate(false);
     }
     if (m === "sealed") {
       setMode(m);
@@ -121,20 +123,18 @@ export default function Setup() {
       <main className="mx-auto max-w-2xl space-y-8 px-6 py-10">
         <header>
           <p className="text-sm font-semibold uppercase tracking-wider text-fg-muted" data-testid="mode-name">
-            {mode === "timed" ? "Timed round" : mode === "live" ? "Live signals" : mode === "sealed" ? "Sealed" : "Presentation rounds"}
+            {mode === "timed" ? "Timed round" : mode === "live" ? (gate ? "Live questions" : "Live signals") : mode === "sealed" ? "End of term" : "Presentation rounds"}
           </p>
           <h1 className="font-heading text-3xl font-bold">
-            {mode === "live" ? "Set up live signals" : mode === "sealed" ? "Set up sealed course feedback" : "Set up your round"}
+            {mode === "live" ? "Set up live questions" : mode === "sealed" ? "Set up end-of-term feedback" : "Set up your round"}
           </h1>
           {mode === "sealed" && (
             <p className="mt-2 text-fg-muted">
-              Students write and rate the course. Everything is encrypted on their phones and stays sealed until the date grades are
-              published. Opening it needs two of three key shares: yours, your class rep&apos;s, and HushRound&apos;s (released on that
-              date).
+              Students write and rate the course. It stays locked until grades are out. To open it earlier, you need your class rep.
             </p>
           )}
-          {mode === "live" && <p className="mt-2 text-fg-muted">Students tap “I&apos;m lost” or “Too fast”. Taps are mixed and shown as noisy counts, at most once a minute.</p>}
-          {mode === "presentations" && <p className="mt-2 text-fg-muted">The class rates each presenter. Each report goes only to that presenter, through a one-time code. To protect the raters, one session gives rating averages to 2 presenters; start a new session for the next ones (comments are not limited).</p>}
+          {mode === "live" && gate && <p className="mt-2 text-fg-muted">Students ask and vote. You only see questions the class agrees with.</p>}
+          {mode === "presentations" && <p className="mt-2 text-fg-muted">The class rates each presenter. Only the presenter sees their feedback.</p>}
         </header>
 
         {mode === "presentations" && (
@@ -151,38 +151,12 @@ export default function Setup() {
           </label>
         )}
 
-        {mode === "live" && (
-          <fieldset>
-            <legend className="mb-2 font-heading text-lg font-semibold">What students can do</legend>
-            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
-              {(
-                [
-                  [false, "Tap signals", "Two buttons: “I'm lost” and “Too fast”. You see noisy counts."],
-                  [true, "Class Gate: ask and vote", "Students ask questions and vote. Only what the class approves reaches your screen."],
-                ] as const
-              ).map(([value, title, text]) => (
-                <button
-                  key={title}
-                  type="button"
-                  role="radio"
-                  aria-checked={gate === value}
-                  onClick={() => setGate(value)}
-                  className={`rounded-[var(--radius-input)] border-2 p-3 text-left ${gate === value ? "border-accent bg-raised" : "border-line"}`}
-                  data-testid={value ? "live-gate" : "live-taps"}
-                >
-                  <span className="block font-semibold">{title}</span>
-                  <span className="block text-sm text-fg-muted">{text}</span>
-                </button>
-              ))}
-            </div>
-          </fieldset>
-        )}
 
         {mode === "sealed" && (
           <label className="block">
             <span className="mb-2 block font-heading text-lg font-semibold">Grades are published on</span>
             <span className="mb-2 block text-sm text-fg-muted">
-              HushRound releases its share from this date. Data is kept until opened + 7 days, and never more than 60 days.
+              You can open the results from this date.
             </span>
             <input
               type="date"
@@ -246,8 +220,8 @@ export default function Setup() {
           <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
             {(
               [
-                ["standard", "Standard", "Good protection with useful numbers."],
-                ["high", "High", "Twice the noise on every number."],
+                ["standard", "Standard", "Recommended."],
+                ["high", "High", "Extra protection, less exact numbers."],
               ] as const
             ).map(([value, label, text]) => (
               <button
@@ -314,8 +288,8 @@ export default function Setup() {
               </fieldset>
             )}
             <label className={mode === "live" && !gate ? "hidden" : "block"}>
-              <span className="block font-medium">Minimum responses to reveal (k)</span>
-              <span className="block text-sm text-fg-muted">Results stay hidden below this. Never below {CONFIG.minK}.</span>
+              <span className="block font-medium">Minimum number of responses</span>
+              <span className="block text-sm text-fg-muted">Nothing is shown below this.</span>
               <input
                 type="number"
                 min={CONFIG.minK}
@@ -331,12 +305,12 @@ export default function Setup() {
                   <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} className="mt-1 size-5" data-testid="always-individual" />
                   <span>
                     <span className="block font-medium">Always show individual comments</span>
-                    <span className="block text-sm text-fg-muted">By default, classes under 15 only see points made by several students.</span>
+                    <span className="block text-sm text-fg-muted">Otherwise, classes under 15 only see points several students made.</span>
                   </span>
                 </label>
                 <label className="block sm:col-span-2">
                   <span className="block font-medium">Context question (optional, one per session)</span>
-                  <span className="block text-sm text-fg-muted">Students answer by tapping. Groups are shown only when it is safe.</span>
+                  <span className="block text-sm text-fg-muted">Shown only when no one can be singled out.</span>
                   <input
                     value={ctxQuestion}
                     onChange={(e) => setCtxQuestion(e.target.value)}

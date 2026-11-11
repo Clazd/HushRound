@@ -41,7 +41,7 @@ export function CoSign({ id, view, headers, now }: { id: string; view: StudentVi
       <p className="text-fg-muted">
         {open
           ? `Tap "I agree" on up to ${CONFIG.cosignMax} statements. ${formatClock(cs.endsAt - now)} left.`
-          : "Co-signing is closed. The counts are on the big screen."}
+          : "Voting is closed. Results are on the big screen."}
       </p>
       <ul className="space-y-3">
         {cs.statements.map((s, i) => (

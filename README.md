@@ -159,6 +159,12 @@ What this means in practice:
 - **The home page no longer links the benchmark** (`/lab` is a tool for the report, still reachable directly); "Compare two sections" is a single plain line.
 - **The host menu shows the privacy budget as a percentage.**
 
+### Plain language, fewer choices (owner's request)
+
+- **No technical privacy words on screen** (ε, noise, budget, k, shares, encryption, PSI…). The screens say what happens in everyday words: "Numbers are approximate, to protect privacy", "Two keys open it", "Nothing else is shared". The technical detail lives in this README and the plan.
+- **Live mode is Class Gate only ("Live questions").** The "I'm lost" / "Too fast" buttons and the two preset questions are gone: too general for a professor to act on. The tap engine (pool mix, local DP, two-server tally, garbled-circuit alert) stays in the code and its tests for the course report, and can be opened at `/new?mode=signals`; nothing links to it.
+- **Shorter text everywhere:** setup descriptions, the student privacy note, the sealed-mode key screens and the compare page each say one thing once.
+
 ### Limits (stated honestly, §14)
 
 - **Class Gate in very small classes** (under ~20 voters) is still noisy: a question that 20% agree with can pass in roughly one decision out of ten. The insult filter is a word list and misses creative abuse. Local DP for the presets (100+ students) and the two-server tie-in were not built.

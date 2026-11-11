@@ -177,8 +177,8 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
           {b.summaryOnly ? (
             <p className="text-2xl text-fg-muted" data-testid="summary-only">
               {b.voice.length > 0
-                ? "Small class: only points made by several students are shown, to protect anonymity."
-                : `Small class: to protect anonymity, only points made by at least ${view.settings.kc} students are shown, and none came up this round. If your class agrees, tick “Always show individual comments” when you start your next session.`}
+                ? "Small class: only points several students made are shown."
+                : "Small class: no point was shared by several students this round, so nothing is shown. To show every comment, tick “Always show individual comments” next time."}
             </p>
           ) : (
             b.items.length > 0 && b.voice.length > 0 && <h2 className="font-heading text-[40px] font-bold leading-tight">Other comments</h2>

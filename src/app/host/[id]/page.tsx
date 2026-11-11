@@ -85,11 +85,9 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
                 Round {view.round.n} · {view.round.phase === "writing" ? (view.round.paused ? "paused" : "writing") : view.round.phase.replace("_", " ")}
               </p>
               <JoinedCounter joined={view.joined} />
-              <p className="text-sm text-fg-muted">
-                Privacy budget: {Math.round((100 * view.budget.spent) / view.budget.cap)}% used (ε {view.budget.spent.toFixed(1)} of{" "}
-                {view.budget.cap.toFixed(1)}).
-                {view.budget.remaining < 0.5 && " Numbers will stop updating soon."}
-              </p>
+              {view.budget.remaining < 0.5 && (
+                <p className="text-sm text-fg-muted">This session is near its limit: numbers will stop updating soon. Start a new session for more.</p>
+              )}
               <p className="text-sm text-fg-muted">Auto-deletes at {new Date(view.expiresAt).toLocaleString("en-GB")}.</p>
               {view.sealed && (
                 <p className="text-sm text-fg-muted">

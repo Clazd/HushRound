@@ -6,10 +6,11 @@
  *   filter) and, once approved by its author, into a pool as `{bullets}` only.
  * - Mix: like F15, questions are released to the CLASS in batches of at
  *   least 3, at most once per window, with a random part kept back.
- * - Vote: every phone sees the same list (presets + released questions) and
+ * - Vote: every phone sees the same list of released questions and
  *   can Agree / Disagree / Skip, one vote per device, changeable.
- * - Approve: each item is decided ONCE, when its voting window ends (a
- *   question's 3 minutes; a preset's rolling 3-minute period). A Sparse
+ * - Approve: each question is decided ONCE, when its 3-minute voting window
+ *   ends. (Preset questions like "too fast" were removed by the owner: too
+ *   general to act on.) A Sparse
  *   Vector run tests "agree − τ·voters ≥ 0" (voters = agree + disagree,
  *   owner's decision 1) if at least k voted. One decision per item means a
  *   failing question can't be pushed through by checking it again and again. Only approved items reach the professor's screen, with a
@@ -39,21 +40,14 @@ export class GateError extends Error {
 
 const exp = (doc: SessionDoc) => Math.floor(doc.expiresAt / 1000);
 
-/** Fixed-length ids (16 chars) so every vote request has the same size. */
-export const PRESETS: GateItem[] = [
-  { id: "presetpacefast00", bullets: ["The pace is too fast."], preset: true, tau: CONFIG.gate.presetTau, endsAt: null },
-  { id: "presetlostnow000", bullets: ["I'm lost on the current part."], preset: true, tau: CONFIG.gate.presetTau, endsAt: null },
-];
-
 export function newGateState(now: number): GateState {
   return {
     windowStartedAt: now,
     windowIndex: 1,
     pooled: 0,
-    open: PRESETS.map((p) => ({ ...p, bullets: [...p.bullets] })),
+    open: [],
     approved: [],
     run: null,
-    presetResetAt: now + CONFIG.gate.presetResetSec * 1000,
     limitReached: false,
     ended: false,
   };
@@ -103,12 +97,12 @@ async function approve(store: Store, doc: SessionDoc, item: GateItem, counts: { 
   const g = doc.gate!;
   const eps = percentEpsilon(doc);
   trySpend(doc.budget, eps); // reserved by openRun
-  const a: GateApproved = { id: randomId(12), bullets: item.bullets, preset: item.preset, percent: releasePercent(counts.agree, counts.voters, eps, doc.settings.k), at: now };
+  const a: GateApproved = { id: randomId(12), bullets: item.bullets, percent: releasePercent(counts.agree, counts.voters, eps, doc.settings.k), at: now };
   g.approved.push(a);
   g.run = null;
-  // Votes on it are deleted; a free question leaves the vote list, a preset starts over.
+  // Its votes are deleted and it leaves the vote list.
   await store.del(K.gateVotes(doc.id, item.id));
-  if (!item.preset) g.open = g.open.filter((q) => q.id !== item.id);
+  g.open = g.open.filter((q) => q.id !== item.id);
   if (g.approved.length >= CONFIG.gate.maxApprovals) g.limitReached = true;
 }
 
@@ -132,7 +126,7 @@ async function decide(store: Store, doc: SessionDoc, items: GateItem[], now: num
 /** Release part of the pool to the class (F15-style threshold mix). */
 async function releasePool(store: Store, doc: SessionDoc, now: number): Promise<void> {
   const g = doc.gate!;
-  const free = g.open.filter((q) => !q.preset).length;
+  const free = g.open.length;
   if (g.pooled < CONFIG.live.minTaps || free >= CONFIG.gate.maxOpen) return;
   const entries = await store.hgetall(K.gatePool(doc.id));
   const fields = Object.keys(entries);
@@ -143,7 +137,7 @@ async function releasePool(store: Store, doc: SessionDoc, now: number): Promise<
   const out = secureShuffle(fields).slice(0, Math.min(fields.length - keep, CONFIG.gate.maxOpen - free + CONFIG.live.minTaps));
   for (const f of out) {
     const item = JSON.parse(entries[f]) as PoolItem;
-    g.open.push({ id: randomId(12), bullets: item.bullets, preset: false, tau: CONFIG.gate.questionTau, endsAt: now + CONFIG.gate.voteWindowSec * 1000 });
+    g.open.push({ id: randomId(12), bullets: item.bullets, tau: CONFIG.gate.questionTau, endsAt: now + CONFIG.gate.voteWindowSec * 1000 });
   }
   await store.hdel(K.gatePool(doc.id), ...out);
   g.pooled = fields.length - out.length;
@@ -154,7 +148,6 @@ export function gateDue(doc: SessionDoc, now: number): boolean {
   if (!g || g.ended) return false;
   return (
     now - g.windowStartedAt >= CONFIG.live.minIntervalSec * 1000 ||
-    now >= g.presetResetAt ||
     g.open.some((q) => q.endsAt !== null && now >= q.endsAt)
   );
 }
@@ -164,16 +157,11 @@ export async function advanceGate(store: Store, doc: SessionDoc, now: number): P
   const g = doc.gate;
   if (!g || g.ended || !gateDue(doc, now)) return false;
   const ending = g.open.filter((q) => q.endsAt !== null && now >= q.endsAt);
-  const presetsDue = now >= g.presetResetAt;
-  // One decision per item, at the end of its window.
-  if (!g.limitReached) await decide(store, doc, [...ending, ...(presetsDue ? g.open.filter((q) => q.preset) : [])], now);
+  // One decision per question, at the end of its window.
+  if (!g.limitReached) await decide(store, doc, ending, now);
   // Windows that ended: the question and every vote on it are deleted, unseen by the professor.
   for (const q of ending) await store.del(K.gateVotes(doc.id, q.id));
   g.open = g.open.filter((q) => q.endsAt === null || now < q.endsAt);
-  if (presetsDue) {
-    for (const p of PRESETS) await store.del(K.gateVotes(doc.id, p.id));
-    g.presetResetAt = now + CONFIG.gate.presetResetSec * 1000;
-  }
   // Release window: show the next batch of questions to the class.
   if (now - g.windowStartedAt >= CONFIG.live.minIntervalSec * 1000) {
     await releasePool(store, doc, now);
@@ -238,12 +226,11 @@ export async function vote(store: Store, doc: SessionDoc, tokenH: string, itemId
 // ---------------------------------------------------------------- views
 
 export interface StudentGateView {
-  /** The same list for every phone: presets + released questions. */
-  open: { id: string; bullets: string[]; preset: boolean; endsAt: number | null }[];
+  /** The same list for every phone: the released questions. */
+  open: { id: string; bullets: string[]; endsAt: number | null }[];
   myVotes: Record<string, VoteCode>;
   approved: GateApproved[];
   limitReached: boolean;
-  presetResetAt: number;
   ended: boolean;
 }
 
@@ -255,11 +242,10 @@ export async function studentGateView(store: Store, doc: SessionDoc, tokenH: str
     if (v === "a" || v === "d" || v === "s") myVotes[q.id] = v;
   }
   return {
-    open: g.open.map((q) => ({ id: q.id, bullets: q.bullets, preset: q.preset, endsAt: q.endsAt })),
+    open: g.open.map((q) => ({ id: q.id, bullets: q.bullets, endsAt: q.endsAt })),
     myVotes,
     approved: g.approved,
     limitReached: g.limitReached,
-    presetResetAt: g.presetResetAt,
     ended: g.ended,
   };
 }

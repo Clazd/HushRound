@@ -327,7 +327,7 @@ type PoolEntry = PoolItem & { group?: number };
 
 function frozenAggregates(): ReleasedAggregates {
   const tags = Object.fromEntries(TAGS.map((t) => [t, frozenReleased()])) as Record<Tag, Released>;
-  return { tags, weather: "cloudy", headline: "Numbers are frozen: this session's privacy budget is used up", mood: false, fresh: false };
+  return { tags, weather: "cloudy", headline: "Numbers are paused: this session has reached its limit. Start a new session for fresh numbers.", mood: false, fresh: false };
 }
 
 const isSentiment = (t: Tag): t is Sentiment => (SENTIMENTS as readonly string[]).includes(t);

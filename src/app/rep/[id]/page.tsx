@@ -44,11 +44,11 @@ export default function RepShare({ params }: { params: Promise<{ id: string }> }
         {!ready ? null : saved ? (
           <section className="space-y-5" data-testid="rep-saved">
             <KeyRound aria-hidden className="size-10 text-accent-text" />
-            <h1 className="font-heading text-3xl font-bold">You hold the class rep&apos;s key share</h1>
+            <h1 className="font-heading text-3xl font-bold">You have the class rep&apos;s key</h1>
             <p className="text-fg-muted">
-              It is saved on this phone only. HushRound never received it. The feedback is sealed
-              {saved.unsealAfter ? ` until ${sealedDate(saved.unsealAfter)}` : " until grades are out"}. Your professor can open it earlier
-              only if you agree and give them this code.
+              It is saved only on this phone. The feedback is locked
+              {saved.unsealAfter ? ` until ${sealedDate(saved.unsealAfter)}` : " until grades are out"}. Give this code to your professor
+              only if you agree to open it early.
             </p>
             <code className="block break-all rounded-[var(--radius-card)] bg-surface p-4 font-mono text-lg" data-testid="rep-share-code">
               {groupCode(saved.share)}

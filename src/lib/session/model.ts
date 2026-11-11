@@ -114,14 +114,13 @@ export interface SessionDoc {
   gate?: GateState | null;
 }
 
-/** A question (or preset) the class can vote on. Only `bullets`: no token, no time of writing, no order (F4). */
+/** A question the class can vote on. Only `bullets`: no token, no time of writing, no order (F4). */
 export interface GateItem {
   id: string;
   bullets: string[];
-  preset: boolean;
   /** Share of voters that must agree. */
   tau: number;
-  /** End of its voting window (ms); null for presets (always open). */
+  /** End of its voting window (ms). */
   endsAt: number | null;
 }
 
@@ -129,7 +128,6 @@ export interface GateItem {
 export interface GateApproved {
   id: string;
   bullets: string[];
-  preset: boolean;
   /** "~60% agree" (F8 pipeline), or no number when too few voted. */
   percent: Released;
   at: number;
@@ -144,7 +142,6 @@ export interface GateState {
   approved: GateApproved[];
   /** Current Sparse Vector run (its ε is already spent). Never in a view. */
   run: { rho: number; epsilon: number } | null;
-  presetResetAt: number;
   limitReached: boolean;
   ended: boolean;
 }

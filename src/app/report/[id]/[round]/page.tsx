@@ -61,7 +61,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; r
             ) : (
               <p className="rounded-[var(--radius-card)] bg-surface p-4 text-fg-muted">
                 {report.averagesFrozen
-                  ? "Averages are not shown: this session's privacy budget is used up. Your host can start a new session for the next presenters."
+                  ? "Averages can't be shown for this session."
                   : `Fewer than ${report.minRaters ?? report.k} people rated, so averages would be mostly noise and are not shown.`}
               </p>
             )}

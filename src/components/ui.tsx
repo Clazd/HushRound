@@ -25,7 +25,7 @@ import { type Tag, TAG_LABELS } from "@/lib/rewrite/types";
 
 export const TRUST_LINE = "No names · Mixed with everyone · Deleted tonight";
 /** Sealed sessions keep data longer (§9), so they get their own, accurate line. */
-export const SEALED_TRUST_LINE = "No names · Encrypted on your phone · Sealed until grades are out";
+export const SEALED_TRUST_LINE = "No names · Locked until grades are out";
 
 // ---------------------------------------------------------------- theme
 
@@ -223,11 +223,7 @@ export function CommentBox({
         spellCheck
         className="w-full resize-y rounded-[var(--radius-input)] border border-line-strong bg-raised p-4 text-base text-fg placeholder:text-fg-muted"
         placeholder="Be specific: which part, and why?"
-        aria-describedby="comment-hint"
       />
-      <span id="comment-hint" className="mt-1 block text-sm text-fg-muted">
-        Be specific: which part, and why?
-      </span>
     </label>
   );
 }
@@ -445,10 +441,10 @@ export function BelowKNotice({ k, large = false, children }: { k: number; large?
     <section className={`mx-auto max-w-3xl rounded-[var(--radius-card)] bg-surface text-center ${large ? "p-16" : "p-8"}`} data-testid="below-k">
       <Moon aria-hidden className={`mx-auto mb-4 text-fg-muted ${large ? "size-16" : "size-10"}`} />
       <h2 className={`font-heading font-bold ${large ? "text-[64px] leading-tight" : "text-2xl"}`}>
-        Not enough responses to protect anonymity.
+        Not enough responses to show.
       </h2>
       <p className={`mt-3 text-fg-muted ${large ? "text-3xl" : "text-base"}`}>
-        Fewer than {k} people wrote, so nothing is shown and every comment from this round was deleted.
+        Fewer than {k} people wrote, so nothing is shown and this round was deleted.
       </p>
       {children && <div className="mt-8">{children}</div>}
     </section>
@@ -495,5 +491,5 @@ export function Starfield({ count = 60, className = "" }: { count?: number; clas
 }
 
 export function NoiseNote({ className = "" }: { className?: string }) {
-  return <p className={`text-sm text-fg-muted ${className}`}>Numbers include a little random noise to protect individuals.</p>;
+  return <p className={`text-sm text-fg-muted ${className}`}>Numbers are approximate, to protect privacy.</p>;
 }

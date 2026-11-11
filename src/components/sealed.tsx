@@ -32,8 +32,7 @@ export function SealedBoard({ view, joinUrl, corner }: { view: HostView; joinUrl
           <Lock aria-hidden className="mx-auto size-16 text-accent-text" />
           <h1 className="font-heading text-[64px] font-bold leading-tight">Sealed</h1>
           <p className="text-[32px] text-fg-muted">
-            Collection has closed. The feedback opens on {sealedDate(s.unsealAfter)}, or earlier only if you and your class rep both
-            agree.
+            Closed. Opens on {sealedDate(s.unsealAfter)}, or earlier with your class rep.
           </p>
           <Link
             href={`/sealed/${view.sessionId}`}
@@ -110,15 +109,14 @@ export function SealedShares({ view }: { view: HostView }) {
   return (
     <section className="space-y-4 rounded-[var(--radius-card)] bg-surface p-5 elevated" data-testid="sealed-shares">
       <h2 className="flex items-center gap-2 font-heading text-lg font-semibold">
-        <KeyRound aria-hidden className="size-5" /> Sealed-mode key shares
+        <KeyRound aria-hidden className="size-5" /> Keys
       </h2>
       <p className="text-sm text-fg-muted">
-        The results open with any two of three shares: yours, your class rep&apos;s, and HushRound&apos;s (released on{" "}
-        {sealedDate(view.sealed!.unsealAfter)}). HushRound never sees yours or your rep&apos;s.
+        You can open the results on {sealedDate(view.sealed!.unsealAfter)}, or earlier with your class rep&apos;s key.
       </p>
 
       <div className="space-y-2 rounded-lg border border-line p-3">
-        <p className="font-medium">1 · Class rep&apos;s share (one time)</p>
+        <p className="font-medium">1 · Your class rep&apos;s key</p>
         {repShare && repUrl ? (
           repQr ? (
             <>
@@ -130,7 +128,7 @@ export function SealedShares({ view }: { view: HostView }) {
                 data-url={repUrl}
                 dangerouslySetInnerHTML={{ __html: repQr }}
               />
-              <p className="text-sm text-fg-muted">Your class rep scans this with their own phone. Then tap Done: this device forgets it.</p>
+              <p className="text-sm text-fg-muted">Your class rep scans this with their phone.</p>
               <PrimaryButton
                 onClick={() => {
                   pendingRepShareStore.clear(id);
@@ -152,16 +150,16 @@ export function SealedShares({ view }: { view: HostView }) {
           )
         ) : (
           <p className="text-sm text-fg-muted" data-testid="rep-share-gone">
-            Handed over (or not on this device). This device no longer has it.
+            Given to your class rep.
           </p>
         )}
       </div>
 
       <div className="space-y-2 rounded-lg border border-line p-3">
-        <p className="font-medium">2 · Your share</p>
+        <p className="font-medium">2 · Your key</p>
         {hostShare ? (
           <>
-            <p className="text-sm text-fg-muted">Saved in this browser. Keep a backup somewhere safe: without it you need your rep and the date.</p>
+            <p className="text-sm text-fg-muted">Saved in this browser. Download a backup.</p>
             {showMine && (
               <code className="block break-all rounded-lg bg-raised p-3 text-sm" data-testid="host-share">
                 {groupCode(hostShare)}
@@ -174,7 +172,7 @@ export function SealedShares({ view }: { view: HostView }) {
               <SecondaryButton onClick={async () => setCopied(await copy(hostShare))}>
                 <Copy aria-hidden className="size-4" /> {copied ? "Copied" : "Copy"}
               </SecondaryButton>
-              <SecondaryButton onClick={() => download(`hushround-share-${id}.txt`, `HushRound sealed session ${id}\nYour key share:\n${hostShare}\n`)}>
+              <SecondaryButton onClick={() => download(`hushround-share-${id}.txt`, `HushRound end-of-term feedback ${id}\nYour key:\n${hostShare}\n`)}>
                 <Download aria-hidden className="size-4" /> Download backup
               </SecondaryButton>
             </div>
@@ -208,8 +206,7 @@ export function SealedResultsView({ prompt, k, result }: { prompt: string | null
               ))}
             </ul>
             <p className="text-sm text-fg-muted">
-              From {result.ratingCount?.display ?? "a few"} ratings. Each total was added up while still encrypted, and noise was added
-              before you could decrypt it.
+              From {result.ratingCount?.display ?? "a few"} ratings.
             </p>
             <NoiseNote />
           </>
@@ -218,8 +215,8 @@ export function SealedResultsView({ prompt, k, result }: { prompt: string | null
             {result.ratingsStatus === "below_k"
               ? `Fewer than ${k} ratings, so no averages are shown.`
               : result.ratingsStatus === "frozen"
-                ? "The privacy budget was used up, so no averages were released."
-                : "The rating totals failed the sanity check (a total no honest class could produce), so they were discarded."}
+                ? "Averages can't be shown for this session."
+                : "The ratings looked invalid (someone may have cheated), so they were left out."}
           </p>
         )}
       </section>
@@ -245,7 +242,7 @@ export function SealedResultsView({ prompt, k, result }: { prompt: string | null
           </ul>
         ) : (
           <p className="text-fg-muted" data-testid="sealed-below-k">
-            Not enough responses to protect anonymity. Nothing is shown.
+            Not enough responses to show.
           </p>
         )}
         {result.droppedSome && <p className="text-sm text-fg-muted">Some messages failed the signature check and were left out.</p>}

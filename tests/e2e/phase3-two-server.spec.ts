@@ -4,7 +4,7 @@ import { recordRequests, scanQr, thirdParty } from "./util";
 test.setTimeout(180_000);
 
 async function liveSession(page: Page, tally: "two-server" | "alert") {
-  await page.goto("/new?mode=live");
+  await page.goto("/new?mode=signals");
   await page.getByText("More options").click();
   await page.getByTestId(`tally-${tally}`).click();
   await expect(page.getByTestId(`tally-${tally}`)).toContainText("(demo)");

@@ -55,7 +55,7 @@ export function BreakdownCard({ breakdown }: { breakdown: NonNullable<Batch["bre
       <h2 className="font-heading text-[32px] font-bold leading-tight">{breakdown.question}</h2>
       {breakdown.groups.length === 0 ? (
         <p className="text-2xl text-fg-muted" data-testid="breakdown-hidden">
-          {breakdown.fresh ? "Too small or too uniform to show safely." : "Not shown: this session's privacy budget is used up."}
+          {breakdown.fresh ? "Not shown, so no one can be singled out." : "Not shown: this session has reached its limit."}
         </p>
       ) : (
         <ul className="space-y-4">
@@ -75,7 +75,7 @@ export function BreakdownCard({ breakdown }: { breakdown: NonNullable<Batch["bre
           ))}
         </ul>
       )}
-      {breakdown.hidden && breakdown.groups.length > 0 && <p className="text-xl text-fg-muted">Some groups were too small or too uniform to show safely.</p>}
+      {breakdown.hidden && breakdown.groups.length > 0 && <p className="text-xl text-fg-muted">Some groups are hidden so no one can be singled out.</p>}
       <p className="text-lg text-fg-muted">Groups that differ a lot from the class are merged or hidden on purpose: that protects their members.</p>
     </section>
   );
@@ -132,7 +132,7 @@ export function LiveBoard({ view, now, joinUrl, corner }: { view: HostView; now:
             {done
               ? live.ended
                 ? "Session ended. No more updates."
-                : "Updates finished: the privacy budget for this session is used up."
+                : "Updates finished for this session."
               : now >= live.nextReleaseAt
                 ? live.reporting
                   ? "Next update when at least 3 phones have reported"
@@ -140,7 +140,7 @@ export function LiveBoard({ view, now, joinUrl, corner }: { view: HostView; now:
                 : `Next update in ${formatClock(live.nextReleaseAt - now)}`}
           </p>
           <p className="text-2xl text-fg-muted tabular">
-            Update {updates} · {live.releasesLeft} left{live.ldp ? " · large class: answers are scrambled on each phone" : ""}
+            Update {updates} · {live.releasesLeft} left
             {live.tally === "two-server" ? " · counted by two servers; neither saw a single tap" : ""}
           </p>
           {live.failedWindows > 0 && (
@@ -178,12 +178,11 @@ export function PresenterHandOff({ view, busy, onNext, corner }: { view: HostVie
       <section className="mx-auto max-w-4xl space-y-6 rounded-[var(--radius-card)] bg-surface p-12 text-center elevated">
         <h1 className="font-heading text-[64px] font-bold leading-tight">Feedback for {view.round.label ?? `round ${view.round.n}`} is ready</h1>
         <p className="text-[32px] text-fg-muted">
-          It goes only to the presenter. Presenter: scan the one-time code on the host&apos;s own device (host menu), not on this screen.
+          Only the presenter sees it. Presenter: scan the code in the host menu on the host&apos;s own device.
         </p>
         {!averagesFit(view) && (
           <p role="note" className="rounded-[var(--radius-input)] border-l-4 border-accent bg-raised p-4 text-left text-2xl" data-testid="budget-note">
-            The privacy budget for this session is used up, so the next presenter&apos;s rating averages will not be shown (their
-            comments still will). To get averages for more presenters, close this session and start a new one.
+            The next presenter will get comments but no rating averages. For averages, start a new session.
           </p>
         )}
         <form
