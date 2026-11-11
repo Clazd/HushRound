@@ -1,9 +1,11 @@
 "use client";
 
 /**
- * Small wrappers around localStorage. Only two things are ever stored: the
- * host key (host's browser, §7) and the per-session device token (student's
- * device, §7). Drafts are never stored (§10.9 rule 4).
+ * Small wrappers around localStorage. What is ever stored: the host key
+ * (host's browser, §7), the per-session device token (student's device, §7),
+ * and in Sealed mode the professor's key share (host's browser), the class
+ * rep's share until it is handed over (host's browser), and the rep's share
+ * (rep's phone). Drafts are never stored (§10.9 rule 4).
  */
 const memory = new Map<string, string>();
 
@@ -40,4 +42,25 @@ export const deviceTokenStore = {
   get: (id: string) => get(`hr:dev:${id}`),
   set: (id: string, token: string) => set(`hr:dev:${id}`, token),
   clear: (id: string) => remove(`hr:dev:${id}`),
+};
+
+/** F16: the professor's Shamir share. Never sent to the server. */
+export const hostShareStore = {
+  get: (id: string) => get(`hr:share:host:${id}`),
+  set: (id: string, share: string) => set(`hr:share:host:${id}`, share),
+  clear: (id: string) => remove(`hr:share:host:${id}`),
+};
+
+/** F16: the class rep's share, kept on the host's device only until it is handed over. */
+export const pendingRepShareStore = {
+  get: (id: string) => get(`hr:share:pending-rep:${id}`),
+  set: (id: string, share: string) => set(`hr:share:pending-rep:${id}`, share),
+  clear: (id: string) => remove(`hr:share:pending-rep:${id}`),
+};
+
+/** F16: on the class rep's own phone. */
+export const repShareStore = {
+  get: (id: string) => get(`hr:share:rep:${id}`),
+  set: (id: string, value: string) => set(`hr:share:rep:${id}`, value),
+  clear: (id: string) => remove(`hr:share:rep:${id}`),
 };

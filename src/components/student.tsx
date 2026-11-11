@@ -147,12 +147,29 @@ export function LiveSignals({ id, view, headers, now, onRefresh }: { id: string;
 
 // ---------------------------------------------------------------- S8 rubric
 
-const RUBRIC_LABELS: Record<string, string> = { clarity: "Clarity", content: "Content", slides: "Slides", delivery: "Delivery" };
+const RUBRIC_LABELS: Record<string, string> = {
+  clarity: "Clarity",
+  content: "Content",
+  slides: "Slides",
+  delivery: "Delivery",
+  teaching: "Teaching",
+  materials: "Materials",
+  pace: "Pace",
+  overall: "Overall",
+};
 
-export function Rubric({ ratings, onChange }: { ratings: (number | null)[]; onChange: (r: (number | null)[]) => void }) {
+export function Rubric({
+  ratings,
+  onChange,
+  criteria = CONFIG.rubric,
+}: {
+  ratings: (number | null)[];
+  onChange: (r: (number | null)[]) => void;
+  criteria?: readonly string[];
+}) {
   return (
     <div className="space-y-4" data-testid="rubric">
-      {CONFIG.rubric.map((name, i) => (
+      {criteria.map((name, i) => (
         <fieldset key={name}>
           <legend className="mb-1 font-medium">{RUBRIC_LABELS[name]}</legend>
           <div className="flex gap-2" role="radiogroup" aria-label={RUBRIC_LABELS[name]}>

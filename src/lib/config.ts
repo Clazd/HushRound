@@ -40,6 +40,10 @@ export const CONFIG = {
     ldpBit: 0.5,
     /** Per rubric criterion in a presenter report (F12), sensitivity 4. */
     rubricCriterion: 0.5,
+    /** Sealed (F17): the noisy number of encrypted ratings, sensitivity 1. */
+    sealedCount: 0.5,
+    /** Sealed (F17): each encrypted criterion total, sensitivity 5 (a dummy adds 0, a rating 1–5). */
+    sealedCriterion: 0.5,
     /** Once per session: the "~N joined" counter (parallel composition over windows). */
     joined: 1.0,
     /** Hard cap per session. */
@@ -63,6 +67,32 @@ export const CONFIG = {
   breakdown: { k: 5, l: 2, t: 0.25, maxOptions: 5 },
   /** F12 rubric criteria (scores clamped to 1–5). */
   rubric: ["clarity", "content", "slides", "delivery"] as const,
+  /** F16/F17 Sealed sessions (§8.6, §9 retention exception). */
+  sealed: {
+    /** Hard maximum life of a sealed session. */
+    maxDays: 60,
+    /** After it is opened, the data stays this long. */
+    afterOpenDays: 7,
+    /** Latest unseal date, so the data can still be opened before the hard maximum. */
+    maxUnsealDays: 53,
+    /** Course ratings (scores 1–5). */
+    rubric: ["teaching", "materials", "pace", "overall"] as const,
+    minPaillierBits: intEnv("HUSHROUND_MIN_PAILLIER_BITS", 2048),
+  },
+  /**
+   * F18/F19 two-server demo. Server B is a separate deployment of this app
+   * with HUSHROUND_ROLE=b and its own store. Both sides share an HMAC secret
+   * that authenticates A→B calls only.
+   */
+  twoServer: {
+    /** Additive shares live in Z_(2^32). */
+    modulusBits: 32,
+    /** F19 circuit width. The plan's 8-bit adder plus room for DP noise (see README). */
+    circuitBits: 10,
+    /** Added to A's input so negative noise never wraps around. */
+    offset: 256,
+    defaultAlertPercent: 30,
+  },
   /** Hard cap on AI calls per session, so abuse can only ever cost a little. */
   aiCallsPerSession: 600,
   /** F3 fixed-size final message. */

@@ -148,7 +148,7 @@ describe("API: end-to-end round through the route handlers", () => {
  * Released value. Timestamps, settings, ε and round numbers are not counts.
  */
 function assertNoRawCounts(obj: unknown, path = ""): void {
-  const ALLOWED_NUMBERS = /(^|\.)(now|n|writingEndsAt|closingEndsAt|pausedRemainingMs|joinCodeRotatesAt|expiresAt|releasedAt|round|k|kc|timerSec|expectedClassSize|spent|cap|remaining|cosignEndsAt)$/;
+  const ALLOWED_NUMBERS = /(^|\.)(now|n|writingEndsAt|closingEndsAt|pausedRemainingMs|joinCodeRotatesAt|expiresAt|releasedAt|round|k|kc|timerSec|expectedClassSize|spent|cap|remaining|cosignEndsAt|alertPercent|unsealAfter|closedAt|openedAt|percent|failedWindows)$/;
   if (typeof obj === "number") {
     expect(path, `raw number at ${path}`).toMatch(ALLOWED_NUMBERS);
     return;

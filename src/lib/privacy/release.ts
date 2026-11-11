@@ -97,3 +97,14 @@ export function releaseAverage(
   const v = Math.round(avg * 10) / 10;
   return Object.freeze({ released: true as const, display: `~${v.toFixed(1)}`, value: v });
 }
+
+/**
+ * Post-processing of an average whose sum AND count are already noisy (e.g.
+ * decrypted from noisy Paillier totals, F17). Costs no extra privacy.
+ * Suppressed when the noisy count is below k.
+ */
+export function averageFromNoisy(noisySum: number, noisyCount: number, k: number, lo: number, hi: number): Released {
+  if (!(noisyCount >= k)) return Object.freeze({ released: true as const, display: SUPPRESSED_LABEL, value: null });
+  const v = Math.round(Math.min(hi, Math.max(lo, noisySum / noisyCount)) * 10) / 10;
+  return Object.freeze({ released: true as const, display: `~${v.toFixed(1)}`, value: v });
+}

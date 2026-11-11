@@ -21,7 +21,7 @@ import { K, type LiveRelease, type LiveState, type SessionDoc } from "./model";
 
 export type Signal = "lost" | "fast";
 
-export function newLiveState(now: number): LiveState {
+export function newLiveState(now: number, serverBKey: string | null = null): LiveState {
   return {
     windowId: 1,
     windowStartedAt: now,
@@ -31,6 +31,9 @@ export function newLiveState(now: number): LiveState {
     releases: [],
     ended: false,
     exhausted: false,
+    serverBKey,
+    alerts: [],
+    failedWindows: 0,
   };
 }
 

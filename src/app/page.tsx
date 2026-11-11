@@ -9,7 +9,7 @@ const MODES = [
   { key: "timed", title: "Timed", text: "Feedback after a lesson. Comments are mixed and revealed together.", icon: Timer, ready: true },
   { key: "live", title: "Live signals", text: "“I'm lost” and “Too fast” taps during a lecture.", icon: Radio, ready: true },
   { key: "presentations", title: "Presentations", text: "Peer feedback after student presentations.", icon: Presentation, ready: true },
-  { key: "sealed", title: "Sealed", text: "End-of-term feedback, sealed until grades are out.", icon: Lock, ready: false },
+  { key: "sealed", title: "Sealed", text: "End-of-term feedback, sealed until grades are out.", icon: Lock, ready: true },
 ] as const;
 
 /** H1 Home. "Start a round" → Setup → QR: two taps. */

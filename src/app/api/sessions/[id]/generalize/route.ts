@@ -1,5 +1,6 @@
 import { errorResponse, json, readJson, type RouteCtx } from "@/lib/api/http";
-import { signItem, signPreview, verifyPreview } from "@/lib/mix/sign";
+import { sealedSignSeed, signItem, signPreview, verifyPreview } from "@/lib/mix/sign";
+import { signSealed } from "@/lib/crypto/sealed";
 import { applyGeneric, PreviewSchema } from "@/lib/rewrite";
 import { requireStudent } from "@/lib/session/student-auth";
 
@@ -24,6 +25,7 @@ export async function POST(req: Request, ctx: RouteCtx) {
       preview,
       previewSig: signPreview(doc.id, doc.round.n, preview),
       itemSig: signItem(doc.id, doc.round.n, item),
+      ...(doc.sealed ? { sealSig: signSealed(sealedSignSeed(doc.id), doc.id, item) } : {}),
     });
   } catch (err) {
     return errorResponse(err);

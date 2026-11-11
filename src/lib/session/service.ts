@@ -11,7 +11,8 @@ import { CONFIG, type PrivacyLevel } from "../config";
 import { hmacBytes, safeEqual, sha256Hex } from "../crypto/hash";
 import { randomId } from "../crypto/random";
 import { decodeFinalPayload } from "../mix/final-message";
-import { verifyItem } from "../mix/sign";
+import { sealedSignSeed, verifyItem } from "../mix/sign";
+import { signPubFromSeed } from "../crypto/sealed";
 import { emptyCounts, safeBreakdown, type BreakdownView, type Sentiment, SENTIMENTS } from "../privacy/breakdown";
 import { newBudget, remaining, scaledEpsilon, trySpend } from "../privacy/budget";
 import { discreteLaplace } from "../privacy/noise";
@@ -23,8 +24,22 @@ import { getStore, LockBusy, type Store, withLock } from "../store";
 import { cluster } from "../voice";
 import { advanceLive, endLive, type HostLiveView, hostLiveView, newLiveState, type StudentLiveView, studentLiveView } from "./live";
 import {
+  acceptSealed,
+  markOpened,
+  openerData,
+  parseSealedSubmission,
+  type SealedOpenerData,
+  type SealedPublicView,
+  sealedDue,
+  sealedExpiresAt,
+  sealedPublicView,
+  stopSealed,
+  validateSealedInput,
+} from "./sealed";
+import {
   type Batch,
   K,
+  type LiveTally,
   type Mode,
   type Phase,
   type PresenterReport,
@@ -64,6 +79,8 @@ export interface SettingsInput {
   context?: unknown;
   /** Presentation rounds: label of the first presenter. */
   label?: unknown;
+  liveTally?: unknown;
+  alertPercent?: unknown;
 }
 
 const clampInt = (v: unknown, lo: number, hi: number, fallback: number) => {
@@ -82,7 +99,8 @@ export function normaliseContext(input: unknown): SessionSettings["context"] {
 }
 
 export function normaliseSettings(input: SettingsInput): SessionSettings {
-  const mode: Mode = input.mode === "live" || input.mode === "presentations" ? input.mode : "timed";
+  const mode: Mode = input.mode === "live" || input.mode === "presentations" || input.mode === "sealed" ? input.mode : "timed";
+  const liveTally: LiveTally = mode === "live" && (input.liveTally === "two-server" || input.liveTally === "alert") ? input.liveTally : "pool";
   const sizeRaw = Number(input.expectedClassSize);
   return {
     mode,
@@ -95,6 +113,8 @@ export function normaliseSettings(input: SettingsInput): SessionSettings {
     individualComments: input.individualComments === "always" ? "always" : "auto",
     // The context question only makes sense for timed comment rounds.
     context: mode === "timed" ? normaliseContext(input.context) : null,
+    liveTally,
+    alertPercent: clampInt(input.alertPercent, 5, 95, CONFIG.twoServer.defaultAlertPercent),
   };
 }
 
@@ -155,12 +175,24 @@ function newRound(n: number, now: number, timerSec: number, label: string | null
   };
 }
 
+export interface CreateExtras {
+  /** Sealed mode: public keys, key box and the server's share, from the host's browser. */
+  sealed?: unknown;
+  /** Two-server live modes: Server B's public key (fetched from Server B by the route). */
+  serverBKey?: string | null;
+}
+
 export async function createSession(
   input: SettingsInput,
   now = Date.now(),
   store: Store = getStore(),
+  extras: CreateExtras = {},
 ): Promise<{ doc: SessionDoc; hostKey: string }> {
   const settings = normaliseSettings(input);
+  const sealedSetup = settings.mode === "sealed" ? validateSealedInput(extras.sealed, now) : null;
+  if (settings.mode === "live" && settings.liveTally !== "pool" && !extras.serverBKey) {
+    throw new SessionError("Two-server counting needs Server B, which isn't set up on this deployment.", 400);
+  }
   const id = randomId(12);
   const hostKey = randomId(32);
   const budget = newBudget(settings.privacyLevel);
@@ -168,19 +200,28 @@ export async function createSession(
   trySpend(budget, scaledEpsilon(CONFIG.epsilon.joined, settings.privacyLevel));
   const round = newRound(1, now, settings.timerSec, settings.mode === "presentations" ? cleanText(input.label, 60) || "Presenter 1" : null);
   if (settings.mode === "live") round.phase = "live";
+  if (sealedSetup) {
+    // No timer: collection stays open until the host stops it, or until the unseal date.
+    round.writingEndsAt = sealedSetup.state.unsealAfter;
+    round.closingEndsAt = sealedSetup.state.unsealAfter;
+  }
   const doc: SessionDoc = {
     id,
     hostKeyHash: sha256Hex(hostKey),
     joinSeed: randomId(32),
     createdAt: now,
-    expiresAt: now + CONFIG.sessionTtlSec * 1000,
+    // §9: sealed data lives until opened + 7 days, hard maximum 60 days; everything else 24 h.
+    expiresAt: sealedSetup ? sealedExpiresAt(now) : now + CONFIG.sessionTtlSec * 1000,
     settings,
     round,
     budget,
     joined: { closed: 0, noisyIncrements: [] },
-    live: settings.mode === "live" ? newLiveState(now) : null,
+    live: settings.mode === "live" ? newLiveState(now, settings.liveTally === "pool" ? null : (extras.serverBKey ?? null)) : null,
+    sealed: sealedSetup ? { ...sealedSetup.state, signPub: signPubFromSeed(sealedSignSeed(id)) } : null,
   };
   await store.set(K.session(id), JSON.stringify(doc), expSec(doc), { nx: true });
+  // The server's share sits apart from the document, so no view can include it by accident.
+  if (sealedSetup) await store.set(K.sealedShare(id), sealedSetup.serverShare, expSec(doc));
   return { doc, hostKey };
 }
 
@@ -441,6 +482,7 @@ async function releaseCosign(store: Store, doc: SessionDoc): Promise<void> {
 function due(doc: SessionDoc, now: number): boolean {
   const r = doc.round;
   if (doc.joined.closed < CONFIG.joinedWindows.count && doc.createdAt + joinWindowEndMs(doc.joined.closed) <= now) return true;
+  if (doc.sealed) return sealedDue(doc, now);
   if (r.phase === "writing" && r.pausedRemainingMs === null && now >= r.writingEndsAt) return true;
   if (r.phase === "closing" && now >= r.closingEndsAt) return true;
   if (r.phase === "released" && r.cosignEndsAt !== null && !r.cosignReleased && now >= r.cosignEndsAt) return true;
@@ -452,6 +494,14 @@ function due(doc: SessionDoc, now: number): boolean {
 export async function advance(store: Store, doc: SessionDoc, now: number): Promise<boolean> {
   let changed = await releaseJoinWindows(store, doc, now);
   const r = doc.round;
+  if (doc.sealed) {
+    // F16: collection stops by itself on the unseal date at the latest.
+    if (sealedDue(doc, now)) {
+      stopSealed(doc, now);
+      changed = true;
+    }
+    return changed;
+  }
   if (r.phase === "writing" && r.pausedRemainingMs === null && now >= r.writingEndsAt) {
     r.phase = "closing";
     r.closingEndsAt = r.writingEndsAt + CONFIG.closingGraceSec * 1000;
@@ -506,6 +556,12 @@ export async function hostAction(id: string, act: HostAction, now = Date.now(), 
       if (!doc) throw new SessionError("Session not found", 404);
       await advance(store, doc, now);
       const r = doc.round;
+      if (doc.sealed) {
+        if (act.action !== "end" || !doc.sealed.collecting) throw new SessionError("Nothing to do", 409);
+        stopSealed(doc, now);
+        await saveSession(store, doc);
+        return doc;
+      }
       if (doc.settings.mode === "live") {
         if (act.action !== "end" || !doc.live || doc.live.ended) throw new SessionError("Nothing to do", 409);
         await endLive(store, doc, now);
@@ -670,6 +726,51 @@ export async function claimReport(id: string, round: unknown, token: unknown, st
   });
 }
 
+// ---------------------------------------------------------------- sealed sessions (F16, F17)
+
+/**
+ * A student's one sealed message: an encrypted comment blob (real or dummy)
+ * and encrypted ratings (real or all zero). Same size and same response
+ * either way; one per device per session.
+ */
+export async function submitSealed(doc: SessionDoc, tokenH: string, body: { blob?: unknown; tally?: unknown }, store: Store = getStore()): Promise<void> {
+  if (!doc.sealed) throw new SessionError("Not a sealed session", 400);
+  const msg = parseSealedSubmission(doc, body);
+  try {
+    await withLock(store, K.session(doc.id), async () => {
+      const fresh = await loadSession(doc.id, store);
+      if (!fresh?.sealed) throw new SessionError("Session ended", 404);
+      if (await acceptSealed(store, fresh, tokenH, msg)) await saveSession(store, fresh);
+    }, ACTION_LOCK);
+  } catch (err) {
+    if (err instanceof LockBusy) throw new SessionError("Busy, try again", 503);
+    throw err;
+  }
+}
+
+/** Host only: everything the browser needs to open the results (ciphertexts, and the server share once due). */
+export async function sealedOpener(id: string, now = Date.now(), store: Store = getStore()): Promise<SealedOpenerData> {
+  return withLock(store, K.session(id), async () => {
+    const doc = await loadSession(id, store);
+    if (!doc?.sealed) throw new SessionError("Session not found", 404);
+    await advance(store, doc, now);
+    const data = await openerData(store, doc, now);
+    await saveSession(store, doc);
+    return data;
+  }, ACTION_LOCK);
+}
+
+/** Early path (professor + class rep): the host's browser reports that it opened the results, which starts the 7-day clock. */
+export async function sealedMarkOpened(id: string, now = Date.now(), store: Store = getStore()): Promise<void> {
+  await withLock(store, K.session(id), async () => {
+    const doc = await loadSession(id, store);
+    if (!doc?.sealed) throw new SessionError("Session not found", 404);
+    if (doc.sealed.collecting) throw new SessionError("Stop collecting first", 409);
+    await markOpened(store, doc, now);
+    await saveSession(store, doc);
+  }, ACTION_LOCK);
+}
+
 // ---------------------------------------------------------------- views
 
 export interface RoundView {
@@ -707,6 +808,8 @@ export interface StudentView {
   /** S6: statements to co-sign after the reveal. */
   cosign: { statements: { statement: string; tag: Tag }[]; endsAt: number; open: boolean; mine: number[] } | null;
   live: StudentLiveView | null;
+  /** Sealed mode: the rule students see, plus the public keys their phone encrypts to. */
+  sealed: (SealedPublicView & { commentPub: string; paillier: { n: string; g: string } }) | null;
 }
 
 export async function studentView(doc: SessionDoc, tokenH: string, now = Date.now(), store: Store = getStore()): Promise<StudentView> {
@@ -734,6 +837,9 @@ export async function studentView(doc: SessionDoc, tokenH: string, now = Date.no
           }
         : null,
     live: doc.live ? await studentLiveView(store, doc, tokenH) : null,
+    sealed: doc.sealed
+      ? { ...sealedPublicView(doc, now), commentPub: doc.sealed.commentPub, paillier: doc.sealed.paillier }
+      : null,
   };
 }
 
@@ -753,6 +859,7 @@ export interface HostView {
   budget: { spent: number; cap: number; remaining: number };
   expiresAt: number;
   warnings: string[];
+  sealed: SealedPublicView | null;
 }
 
 export async function hostView(
@@ -804,5 +911,6 @@ export async function hostView(
     budget: { spent: doc.budget.spent, cap: doc.budget.cap, remaining: remaining(doc.budget) },
     expiresAt: doc.expiresAt,
     warnings,
+    sealed: doc.sealed ? sealedPublicView(doc, now) : null,
   };
 }

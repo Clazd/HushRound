@@ -26,6 +26,7 @@ import {
   formatClock,
 } from "@/components/ui";
 import { BreakdownCard, ClassVoiceSection, LiveBoard, PresenterHandOff } from "@/components/host";
+import { SealedBoard } from "@/components/sealed";
 import { api } from "@/lib/client/api";
 import { usePoll, useServerNow } from "@/lib/client/hooks";
 import { hostKeyStore } from "@/lib/client/storage";
@@ -127,9 +128,9 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
       open={menuOpen}
       setOpen={setMenuOpen}
       paused={r.paused}
-      canPause={r.phase === "writing" && localPhase === "writing"}
+      canPause={r.phase === "writing" && localPhase === "writing" && !view.sealed}
       canEnd={r.phase === "writing" || (r.phase === "live" && !view.live?.ended)}
-      endLabel={view.settings.mode === "live" ? "End live session" : "End round early"}
+      endLabel={view.settings.mode === "live" ? "End live session" : view.sealed ? "Stop collecting" : "End round early"}
       busy={busy}
       onPause={() => act(r.paused ? "resume" : "pause")}
       onEnd={() => act("end")}
@@ -209,6 +210,15 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
     return (
       <ThemeRoot theme="day">
         <PresenterHandOff view={view} busy={busy} onNext={(label) => act("next", label)} corner={corner} />
+      </ThemeRoot>
+    );
+  }
+
+  if (view.sealed) {
+    const sealedJoinUrl = `${typeof window === "undefined" ? "" : window.location.origin}/j/${view.joinCode}`;
+    return (
+      <ThemeRoot theme="day">
+        <SealedBoard view={view} joinUrl={sealedJoinUrl} corner={corner} />
       </ThemeRoot>
     );
   }

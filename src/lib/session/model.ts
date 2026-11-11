@@ -5,7 +5,10 @@ import type { BreakdownView } from "../privacy/breakdown";
 import type { Weather } from "../privacy/weather";
 import type { PoolItem, Tag } from "../rewrite/types";
 
-export type Mode = "timed" | "live" | "presentations";
+export type Mode = "timed" | "live" | "presentations" | "sealed";
+
+/** How live taps are counted: one server with a pool mix (F15), two servers with additive shares (F18), or a yes/no alert only (F19). */
+export type LiveTally = "pool" | "two-server" | "alert";
 
 export interface SessionSettings {
   mode: Mode;
@@ -22,6 +25,10 @@ export interface SessionSettings {
   individualComments: "auto" | "always";
   /** F14: at most ONE opt-in context question per session, answered by tapping. */
   context: { question: string; options: string[] } | null;
+  /** Live mode only (Phase 3 demos need Server B). */
+  liveTally: LiveTally;
+  /** F19: alert when at least this percent of reporting devices are lost. */
+  alertPercent: number;
 }
 
 /**
@@ -31,8 +38,9 @@ export interface SessionSettings {
  *   messages fill the pool.
  * - released: the pool was shuffled and released as one batch (F1).
  * - below_k: fewer than k comments; nothing revealed, everything deleted (F6).
+ * - sealed: (Sealed mode) collection has stopped; the results wait for two key shares (F16).
  */
-export type Phase = "writing" | "closing" | "released" | "below_k" | "live" | "ended";
+export type Phase = "writing" | "closing" | "released" | "below_k" | "live" | "ended" | "sealed";
 
 export interface RoundState {
   n: number;
@@ -66,6 +74,18 @@ export interface LiveState {
   /** No more updates: ended by the host, release cap reached, or ε used up. */
   ended: boolean;
   exhausted: boolean;
+  /** F18/F19: Server B's public key, pinned at creation; null in pool mode. */
+  serverBKey: string | null;
+  /** F19: one yes/no answer per window ("Re-explain needed?"). */
+  alerts: LiveAlert[];
+  /** F18/F19: the window could not be counted (Server B unreachable). */
+  failedWindows: number;
+}
+
+export interface LiveAlert {
+  /** True when the noisy "I'm lost" count reached the threshold. Nothing else is revealed. */
+  alert: boolean;
+  percent: number;
 }
 
 export interface JoinedState {
@@ -86,6 +106,33 @@ export interface SessionDoc {
   budget: Budget;
   joined: JoinedState;
   live: LiveState | null;
+  /** F16/F17: Sealed mode only. */
+  sealed: SealedState | null;
+}
+
+/**
+ * Sealed session (F16 + F17). The server holds only public keys, ciphertexts
+ * and its own key share. Its share sits under a separate store key and is
+ * never part of any view until the unseal date.
+ */
+export interface SealedState {
+  /** "Grades published" date (ms): the server share is released from then on. */
+  unsealAfter: number;
+  /** X25519 public key derived from K; students encrypt comments to it. */
+  commentPub: string;
+  /** Ed25519 key the server signs approved comments with (verified by the opener). */
+  signPub: string;
+  /** F17 Paillier public key (hex). The private key is inside `keyBox`, sealed under K. */
+  paillier: { n: string; g: string };
+  /** AES-GCM box under K: proves the shares rebuild K, and holds the Paillier private key. */
+  keyBox: string;
+  collecting: boolean;
+  closedAt: number | null;
+  openedAt: number | null;
+  /** F17 running homomorphic sum: [count, criterion 1..4]. Individual ratings are never stored. */
+  tally: string[];
+  /** Noisy encrypted totals, fixed at close (encrypted DP noise added). Null if the budget was used up. */
+  totals: string[] | null;
 }
 
 export interface ReleasedAggregates {
@@ -155,6 +202,9 @@ export const K = {
   liveTapped: (id: string, window: number) => `s:${id}:live:${window}`,
   aiCalls: (id: string) => `s:${id}:ai`,
   lastAggregates: (id: string) => `s:${id}:agg`,
+  sealedBlobs: (id: string) => `s:${id}:sealed:blobs`,
+  sealedShare: (id: string) => `s:${id}:sealed:share`,
+  liveShares: (id: string, window: number) => `s:${id}:live:${window}:shares`,
   joinCode: (code: string) => `jc:${code}`,
   powUsed: (h: string) => `pow:${h}`,
 };

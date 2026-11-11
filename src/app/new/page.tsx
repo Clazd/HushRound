@@ -6,10 +6,17 @@ import { ChevronDown, ShieldCheck } from "lucide-react";
 import { PrimaryButton, ThemeRoot } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { botCheck } from "@/lib/client/pow";
-import { hostKeyStore } from "@/lib/client/storage";
+import { hostKeyStore, hostShareStore, pendingRepShareStore } from "@/lib/client/storage";
+import { prepareSealedSession } from "@/lib/client/sealed";
 import { CONFIG } from "@/lib/config";
 
 const PRESETS = ["What should I explain again?", "What helped you most today?", "What was confusing?", "One thing to change next time?"];
+const SEALED_PRESETS = ["What should stay the same in this course?", "What should change next semester?", "Anything else about this course?"];
+const DAY = 86_400_000;
+const isoDay = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 
 /** H2 Setup. One screen, safe defaults, then Start. */
 export default function Setup() {
@@ -19,7 +26,11 @@ export default function Setup() {
   const [privacyLevel, setPrivacyLevel] = useState<"standard" | "high">("standard");
   const [k, setK] = useState<number>(CONFIG.defaultK);
   const [classSize, setClassSize] = useState<string>("");
-  const [mode, setMode] = useState<"timed" | "live" | "presentations">("timed");
+  const [mode, setMode] = useState<"timed" | "live" | "presentations" | "sealed">("timed");
+  const [unsealDay, setUnsealDay] = useState(() => isoDay(Date.now() + 30 * DAY));
+  const [liveTally, setLiveTally] = useState<"pool" | "two-server" | "alert">("pool");
+  const [alertPercent, setAlertPercent] = useState<number>(CONFIG.twoServer.defaultAlertPercent);
+  const [stage, setStage] = useState<string | null>(null);
   const [label, setLabel] = useState("");
   const [always, setAlways] = useState(false);
   const [ctxQuestion, setCtxQuestion] = useState("");
@@ -27,6 +38,10 @@ export default function Setup() {
   useEffect(() => {
     const m = new URLSearchParams(window.location.search).get("mode");
     if (m === "live" || m === "presentations") setMode(m);
+    if (m === "sealed") {
+      setMode(m);
+      setPrompt(SEALED_PRESETS[0]);
+    }
   }, []);
   const ctxList = ctxOptions.split(",").map((o) => o.trim()).filter(Boolean);
   const [busy, setBusy] = useState(false);
@@ -50,9 +65,18 @@ export default function Setup() {
       setError("Couldn't reach HushRound. Check your connection.");
       return;
     }
+    // Sealed: the keys are made HERE, in this browser. Only public keys and the server's share leave it.
+    let sealed: Awaited<ReturnType<typeof prepareSealedSession>> | null = null;
+    if (mode === "sealed") {
+      setStage("Creating the session keys on this device…");
+      await new Promise((r) => setTimeout(r, 30)); // let the message paint before the key generation
+      const [y, mo, d] = unsealDay.split("-").map(Number);
+      sealed = await prepareSealedSession(new Date(y, mo - 1, d).getTime());
+      setStage(null);
+    }
     const res = await api<{ id: string; hostKey: string }>("/api/sessions", {
       method: "POST",
-      body: { ...solved, settings: {
+      body: { ...solved, ...(sealed ? { sealed: sealed.request } : {}), settings: {
           mode,
           prompt,
           timerSec,
@@ -62,6 +86,8 @@ export default function Setup() {
           label,
           individualComments: always ? "always" : "auto",
           context: ctxQuestion.trim() && ctxList.length >= 2 ? { question: ctxQuestion, options: ctxList } : null,
+          liveTally,
+          alertPercent,
         },
       },
     });
@@ -72,6 +98,10 @@ export default function Setup() {
       return;
     }
     hostKeyStore.set(res.data.id, res.data.hostKey);
+    if (sealed) {
+      hostShareStore.set(res.data.id, sealed.hostShare);
+      pendingRepShareStore.set(res.data.id, sealed.repShare);
+    }
     router.push(`/p/${res.data.id}`);
   }
 
@@ -80,9 +110,18 @@ export default function Setup() {
       <main className="mx-auto max-w-2xl space-y-8 px-6 py-10">
         <header>
           <p className="text-sm font-semibold uppercase tracking-wider text-fg-muted" data-testid="mode-name">
-            {mode === "timed" ? "Timed round" : mode === "live" ? "Live signals" : "Presentation rounds"}
+            {mode === "timed" ? "Timed round" : mode === "live" ? "Live signals" : mode === "sealed" ? "Sealed" : "Presentation rounds"}
           </p>
-          <h1 className="font-heading text-3xl font-bold">{mode === "live" ? "Set up live signals" : "Set up your round"}</h1>
+          <h1 className="font-heading text-3xl font-bold">
+            {mode === "live" ? "Set up live signals" : mode === "sealed" ? "Set up sealed course feedback" : "Set up your round"}
+          </h1>
+          {mode === "sealed" && (
+            <p className="mt-2 text-fg-muted">
+              Students write and rate the course. Everything is encrypted on their phones and stays sealed until the date grades are
+              published. Opening it needs two of three key shares: yours, your class rep&apos;s, and HushRound&apos;s (released on that
+              date).
+            </p>
+          )}
           {mode === "live" && <p className="mt-2 text-fg-muted">Students tap “I&apos;m lost” or “Too fast”. Taps are mixed and shown as noisy counts, at most once a minute.</p>}
           {mode === "presentations" && <p className="mt-2 text-fg-muted">The class rates each presenter. Each report goes only to that presenter, through a one-time code. To protect the raters, one session gives rating averages to 2 presenters; start a new session for the next ones (comments are not limited).</p>}
         </header>
@@ -101,10 +140,28 @@ export default function Setup() {
           </label>
         )}
 
-        <fieldset className={`space-y-3 ${mode === "timed" ? "" : "hidden"}`}>
+        {mode === "sealed" && (
+          <label className="block">
+            <span className="mb-2 block font-heading text-lg font-semibold">Grades are published on</span>
+            <span className="mb-2 block text-sm text-fg-muted">
+              HushRound releases its share from this date. Data is kept until opened + 7 days, and never more than 60 days.
+            </span>
+            <input
+              type="date"
+              value={unsealDay}
+              min={isoDay(Date.now())}
+              max={isoDay(Date.now() + CONFIG.sealed.maxUnsealDays * DAY)}
+              onChange={(e) => setUnsealDay(e.target.value)}
+              className="min-h-12 w-full rounded-[var(--radius-input)] border border-line-strong bg-surface px-4"
+              data-testid="unseal-date"
+            />
+          </label>
+        )}
+
+        <fieldset className={`space-y-3 ${mode === "timed" || mode === "sealed" ? "" : "hidden"}`}>
           <legend className="mb-2 font-heading text-lg font-semibold">Prompt (optional)</legend>
           <div className="flex flex-wrap gap-2">
-            {PRESETS.map((p) => (
+            {(mode === "sealed" ? SEALED_PRESETS : PRESETS).map((p) => (
               <button
                 key={p}
                 type="button"
@@ -128,7 +185,7 @@ export default function Setup() {
           </label>
         </fieldset>
 
-        <fieldset className={mode === "live" ? "hidden" : ""}>
+        <fieldset className={mode === "live" || mode === "sealed" ? "hidden" : ""}>
           <legend className="mb-2 font-heading text-lg font-semibold">Timer</legend>
           <div className="flex gap-2" role="radiogroup">
             {CONFIG.timerPresetsSec.map((s) => (
@@ -177,6 +234,47 @@ export default function Setup() {
             <ChevronDown aria-hidden className="size-4" /> More options
           </summary>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            {mode === "live" && (
+              <fieldset className="sm:col-span-2">
+                <legend className="font-medium">How taps are counted (Privacy Lab)</legend>
+                <div className="mt-2 grid gap-2" role="radiogroup">
+                  {(
+                    [
+                      ["pool", "One server (default)", "Taps are mixed in a pool and released as noisy counts."],
+                      ["two-server", "Two servers (demo)", "Each phone splits its tap into two random shares, one per server. Neither server alone sees a tap."],
+                      ["alert", "Yes/no alert only (demo)", "The two servers compare their shares in a garbled circuit. You only learn “re-explain needed?”."],
+                    ] as const
+                  ).map(([value, title, text]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={liveTally === value}
+                      onClick={() => setLiveTally(value)}
+                      className={`rounded-[var(--radius-input)] border-2 p-3 text-left ${liveTally === value ? "border-accent bg-raised" : "border-line"}`}
+                      data-testid={`tally-${value}`}
+                    >
+                      <span className="block font-semibold">{title}</span>
+                      <span className="block text-sm text-fg-muted">{text}</span>
+                    </button>
+                  ))}
+                </div>
+                {liveTally === "alert" && (
+                  <label className="mt-3 block">
+                    <span className="block font-medium">Alert when at least this % are lost</span>
+                    <input
+                      type="number"
+                      min={5}
+                      max={95}
+                      value={alertPercent}
+                      onChange={(e) => setAlertPercent(Math.max(5, Math.min(95, Number(e.target.value) || 30)))}
+                      className="mt-1 min-h-12 w-full rounded-[var(--radius-input)] border border-line-strong bg-surface px-4"
+                      data-testid="alert-percent"
+                    />
+                  </label>
+                )}
+              </fieldset>
+            )}
             <label className={mode === "live" ? "hidden" : "block"}>
               <span className="block font-medium">Minimum responses to reveal (k)</span>
               <span className="block text-sm text-fg-muted">Results stay hidden below this. Never below {CONFIG.minK}.</span>
@@ -247,6 +345,11 @@ export default function Setup() {
           </p>
         )}
 
+        {stage && (
+          <p role="status" className="text-fg-muted">
+            {stage}
+          </p>
+        )}
         <PrimaryButton size="lg" full onClick={start} disabled={busy} data-testid="start">
           {busy ? "Starting…" : "Start"}
         </PrimaryButton>

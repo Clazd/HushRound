@@ -24,6 +24,8 @@ import type { Released } from "@/lib/privacy/release";
 import { type Tag, TAG_LABELS } from "@/lib/rewrite/types";
 
 export const TRUST_LINE = "No names · Mixed with everyone · Deleted tonight";
+/** Sealed sessions keep data longer (§9), so they get their own, accurate line. */
+export const SEALED_TRUST_LINE = "No names · Encrypted on your phone · Sealed until grades are out";
 
 // ---------------------------------------------------------------- theme
 
@@ -70,7 +72,7 @@ export function SecondaryButton({ className = "", size = "md", full, children, .
 
 // ---------------------------------------------------------------- trust line
 
-export function TrustLine({ large = false }: { large?: boolean }) {
+export function TrustLine({ large = false, text = TRUST_LINE }: { large?: boolean; text?: string }) {
   return (
     <p
       className={`inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-1.5 text-fg-muted ${
@@ -79,7 +81,7 @@ export function TrustLine({ large = false }: { large?: boolean }) {
       data-testid="trust-line"
     >
       <Lock aria-hidden className={large ? "size-6" : "size-4"} />
-      <span>{TRUST_LINE}</span>
+      <span>{text}</span>
     </p>
   );
 }

@@ -20,6 +20,7 @@ import {
   FlagBanner,
   ImDoneButton,
   JoinedCounter,
+  SEALED_TRUST_LINE,
   PrimaryButton,
   PrivacyCheckCard,
   SecondaryButton,
@@ -37,9 +38,11 @@ import type { RewriteResponse, StudentView } from "@/lib/client/types";
 import { CONFIG } from "@/lib/config";
 import { CoSign, ContextQuestion, LiveSignals, Rubric } from "@/components/student";
 import { buildDoneBody, type FinalInner } from "@/lib/mix/final-message";
+import { buildSealedMessage } from "@/lib/client/sealed";
+import { sealedRule } from "@/components/sealed";
 
 type Stage = "write" | "checking" | "check" | "joining-mix" | "mixed";
-type Approved = { round: number; item: { bullets: string[]; tag: RewriteResponse["preview"]["tag"] }; sig: string };
+type Approved = { round: number; item: { bullets: string[]; tag: RewriteResponse["preview"]["tag"] }; sig: string; sealSig?: string };
 
 /** Send the final message this many ms before the grace period ends, if the student hasn't tapped. */
 const AUTO_SEND_MS = 4000;
@@ -131,9 +134,13 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
 
   const r = view?.round;
   const writingLeft = r ? (r.paused ? (r.pausedRemainingMs ?? 0) : r.writingEndsAt - now) : 0;
-  const phase: "writing" | "closing" | "mixing" | "released" | "below_k" | "live" | "ended" | null = !r
+  const phase: "writing" | "closing" | "mixing" | "released" | "below_k" | "live" | "ended" | "sealed" | null = !r
     ? null
-    : r.phase === "writing" && (r.paused || writingLeft > 0)
+    : view?.sealed
+      ? view.sealed.collecting
+        ? "writing"
+        : "sealed"
+      : r.phase === "writing" && (r.paused || writingLeft > 0)
       ? "writing"
       : (r.phase === "writing" || r.phase === "closing") && now < r.closingEndsAt
         ? "closing"
@@ -166,6 +173,27 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
     void flushPending();
   }, [view, sent, approved, group, ratings, flushPending]);
 
+  // Sealed (F16 + F17): the phone encrypts the comment (or a dummy) and the ratings (or zeros).
+  const [sealing, setSealing] = useState(false);
+  const sendSealed = useCallback(async () => {
+    if (!view?.sealed || sealing || sent >= view.round.n) return;
+    setSealing(true);
+    setError(null);
+    await new Promise((res) => setTimeout(res, 20)); // let "Sealing…" paint before the big-number maths
+    const comment = approved?.sealSig ? { item: approved.item, sig: approved.sealSig } : null;
+    const rated = ratings.every((x) => x !== null) ? (ratings as number[]) : null;
+    const msg = buildSealedMessage(id, view.sealed, comment, rated);
+    // Clear the draft, the comment and the ratings from memory now (§10.9 rule 4).
+    setDraft("");
+    setCheck(null);
+    setApproved(null);
+    setRatings(CONFIG.rubric.map(() => null));
+    const res = await api(`/api/sessions/${id}/sealed`, { method: "POST", headers: headers(), body: msg });
+    setSealing(false);
+    if (res.ok || res.status === 409) setSent(view.round.n);
+    else setError(res.offline ? "You're offline. Try again in a moment." : res.error);
+  }, [id, view, sealing, sent, approved, ratings]);
+
   // If the student never taps, send near the end of the grace period anyway.
   useEffect(() => {
     if (phase === "closing" && !hasSent && r && r.closingEndsAt - now < AUTO_SEND_MS) sendFinal();
@@ -197,7 +225,7 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
 
   function approve() {
     if (!check) return;
-    setApproved({ round: check.round, item: { bullets: check.preview.bullets, tag: check.preview.tag }, sig: check.itemSig });
+    setApproved({ round: check.round, item: { bullets: check.preview.bullets, tag: check.preview.tag }, sig: check.itemSig, sealSig: check.sealSig });
     setStage("joining-mix");
   }
 
@@ -230,7 +258,7 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
 
   const header = (
     <div className="flex flex-col items-start gap-2">
-      <TrustLine />
+      <TrustLine text={view.sealed ? SEALED_TRUST_LINE : undefined} />
       <p className="flex items-center gap-2 text-sm text-fg-muted" data-testid="youre-in">
         You&apos;re in · <JoinedCounter joined={view.joined} />
       </p>
@@ -241,6 +269,18 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
       )}
     </div>
   );
+
+  // Sealed: sent, or collection closed.
+  if (view.sealed && (hasSent || phase === "sealed")) {
+    return (
+      <Shell header={header}>
+        <section className="space-y-3 text-center" data-testid={hasSent ? "sealed-sent" : "sealed-closed"}>
+          <h1 className="font-heading text-3xl font-bold">{hasSent ? "Sealed. Thank you." : "Collection has closed"}</h1>
+          <p className="text-fg-muted">{sealedRule(view.sealed.unsealAfter)}</p>
+        </section>
+      </Shell>
+    );
+  }
 
   // S7: live signals.
   if (phase === "live" || phase === "ended") {
@@ -311,7 +351,21 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
   }
 
   // Writing phase: S2 / S3 / S4.
-  const timer = (
+  const sealedSend = view.sealed ? (
+    <div className="space-y-2">
+      <ImDoneButton onClick={sendSealed} disabled={sealing} />
+      <p className="text-center text-sm text-fg-muted">
+        {sealing
+          ? "Sealing on your phone…"
+          : "Everyone taps the same button, with or without a comment. Your phone encrypts it before sending; text you haven't checked isn't sent."}
+      </p>
+    </div>
+  ) : null;
+  const timer = view.sealed ? (
+    <p className="rounded-[var(--radius-input)] border-l-4 border-accent bg-surface p-3 text-sm" data-testid="sealed-rule">
+      {sealedRule(view.sealed.unsealAfter)} If fewer than {view.k} people write, no comment is shown.
+    </p>
+  ) : (
     <div className="flex items-center gap-4">
       <TimerRing remainingMs={writingLeft} totalMs={view.timerSec * 1000} paused={r.paused} />
       <p className="text-sm text-fg-muted">
@@ -327,6 +381,12 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
         <section className="space-y-5" data-testid="s2">
           {timer}
           {view.mode === "presentations" && <Rubric ratings={ratings} onChange={setRatings} />}
+          {view.sealed && (
+            <div className="space-y-2">
+              <p className="font-medium">Rate the course (optional)</p>
+              <Rubric ratings={ratings} onChange={setRatings} criteria={CONFIG.sealed.rubric} />
+            </div>
+          )}
           <CommentBox
             label={view.mode === "presentations" ? "One comment for the presenter (optional)" : (view.prompt ?? "What's on your mind?")}
             value={draft}
@@ -343,9 +403,11 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
           <PrimaryButton full size="lg" onClick={runCheck} disabled={!draft.trim() || stage === "checking"} data-testid="check-privacy">
             {stage === "checking" ? "Checking privacy…" : "Check privacy"}
           </PrimaryButton>
+          {sealedSend}
           <p className="text-xs text-fg-muted">
-            Your words are rewritten so your style doesn&apos;t give you away. Our AI provider may keep text for up to 30 days for
-            abuse monitoring and doesn&apos;t use it for training. HushRound deletes everything tonight.
+            {view.sealed
+              ? "Your words are rewritten so your style doesn't give you away. The rewrite happens before sealing, so our AI provider sees the text; it may keep it for up to 30 days for abuse monitoring and doesn't use it for training. HushRound only ever stores the sealed version."
+              : "Your words are rewritten so your style doesn't give you away. Our AI provider may keep text for up to 30 days for abuse monitoring and doesn't use it for training. HushRound deletes everything tonight."}
           </p>
         </section>
       ) : stage === "check" && check ? (
@@ -385,7 +447,17 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
           bullets={approved?.item.bullets ?? []}
           onAnimated={() => setStage("mixed")}
           onEdit={() => setStage("write")}
-          timer={timer}
+          timer={
+            view.sealed ? (
+              <>
+                {timer}
+                {sealedSend}
+              </>
+            ) : (
+              timer
+            )
+          }
+          editLabel={view.sealed ? "Edit" : undefined}
         />
       )}
     </Shell>
@@ -399,12 +471,14 @@ function InTheMix({
   onAnimated,
   onEdit,
   timer,
+  editLabel = "Edit until the round ends",
 }: {
   animate: boolean;
   bullets: string[];
   onAnimated: () => void;
   onEdit: () => void;
   timer: React.ReactNode;
+  editLabel?: string;
 }) {
   const reduced = useReducedMotionPref();
   return (
@@ -439,7 +513,7 @@ function InTheMix({
       <p className="text-center text-fg-muted">You can&apos;t tell which star is yours, and neither can anyone else.</p>
       {timer}
       <SecondaryButton full onClick={onEdit}>
-        <Pencil aria-hidden className="size-4" /> Edit until the round ends
+        <Pencil aria-hidden className="size-4" /> {editLabel}
       </SecondaryButton>
     </section>
   );
