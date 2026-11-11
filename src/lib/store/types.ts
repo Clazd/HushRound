@@ -17,8 +17,6 @@ export interface Store {
   hvals(key: string): Promise<string[]>;
   hgetall(key: string): Promise<Record<string, string>>;
   hdel(key: string, ...fields: string[]): Promise<void>;
-  /** Move a key's absolute expiry (unix seconds). Used by the Sealed retention rule (§8.6). */
-  expireAt(key: string, expireAt: number): Promise<void>;
   /** Seconds to live, -2 if missing, -1 if no expiry. */
   ttl(key: string): Promise<number>;
   /** Keys with the prefix (tests and Close & delete). */

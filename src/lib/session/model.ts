@@ -5,7 +5,7 @@ import type { BreakdownView } from "../privacy/breakdown";
 import type { Weather } from "../privacy/weather";
 import type { PoolItem, Tag } from "../rewrite/types";
 
-export type Mode = "timed" | "live" | "presentations" | "sealed";
+export type Mode = "timed" | "live" | "presentations";
 
 
 export interface SessionSettings {
@@ -32,9 +32,8 @@ export interface SessionSettings {
  *   messages fill the pool.
  * - released: the pool was shuffled and released as one batch (F1).
  * - below_k: fewer than k comments; nothing revealed, everything deleted (F6).
- * - sealed: (Sealed mode) collection has stopped; the results wait for two key shares (F16).
  */
-export type Phase = "writing" | "closing" | "released" | "below_k" | "live" | "ended" | "sealed";
+export type Phase = "writing" | "closing" | "released" | "below_k" | "live" | "ended";
 
 export interface RoundState {
   n: number;
@@ -67,8 +66,6 @@ export interface SessionDoc {
   round: RoundState;
   budget: Budget;
   joined: JoinedState;
-  /** F16/F17: Sealed mode only. */
-  sealed: SealedState | null;
   /** F21: Class Gate only (absent on older documents). */
   gate?: GateState | null;
 }
@@ -103,31 +100,6 @@ export interface GateState {
   run: { rho: number; epsilon: number } | null;
   limitReached: boolean;
   ended: boolean;
-}
-
-/**
- * Sealed session (F16 + F17). The server holds only public keys, ciphertexts
- * and its own key share. Its share sits under a separate store key and is
- * never part of any view until the unseal date.
- */
-export interface SealedState {
-  /** "Grades published" date (ms): the server share is released from then on. */
-  unsealAfter: number;
-  /** X25519 public key derived from K; students encrypt comments to it. */
-  commentPub: string;
-  /** Ed25519 key the server signs approved comments with (verified by the opener). */
-  signPub: string;
-  /** F17 Paillier public key (hex). The private key is inside `keyBox`, sealed under K. */
-  paillier: { n: string; g: string };
-  /** AES-GCM box under K: proves the shares rebuild K, and holds the Paillier private key. */
-  keyBox: string;
-  collecting: boolean;
-  closedAt: number | null;
-  openedAt: number | null;
-  /** F17 running homomorphic sum: [count, criterion 1..4]. Individual ratings are never stored. */
-  tally: string[];
-  /** Noisy encrypted totals, fixed at close (encrypted DP noise added). Null if the budget was used up. */
-  totals: string[] | null;
 }
 
 export interface ReleasedAggregates {
@@ -200,8 +172,6 @@ export const K = {
   done: (id: string, round: number) => `s:${id}:r:${round}:done`,
   aiCalls: (id: string) => `s:${id}:ai`,
   lastAggregates: (id: string) => `s:${id}:agg`,
-  sealedBlobs: (id: string) => `s:${id}:sealed:blobs`,
-  sealedShare: (id: string) => `s:${id}:sealed:share`,
   gatePool: (id: string) => `s:${id}:gate:pool`,
   gateVotes: (id: string, item: string) => `s:${id}:gate:votes:${item}`,
   gateAsks: (id: string, window: number) => `s:${id}:gate:asks:${window}`,

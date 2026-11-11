@@ -9,6 +9,4 @@ export interface RewriteResponse {
   preview: Preview;
   previewSig: string;
   itemSig: string;
-  /** Sealed sessions only. */
-  sealSig?: string;
 }

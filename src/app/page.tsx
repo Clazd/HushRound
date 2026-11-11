@@ -2,16 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Lock, Presentation, Radio, Timer, type LucideIcon } from "lucide-react";
+import { ChevronRight, Presentation, Radio, Timer, type LucideIcon } from "lucide-react";
 import { LogoMark } from "@/components/Logo";
 import { PrimaryButton, ThemeRoot } from "@/components/ui";
 
-/** The four modes, in the order they happen across a course. */
+/** The three modes, in the order they happen in a course. */
 const MODES: { key: string; when: string; title: string; text: string; icon: LucideIcon }[] = [
   { key: "live", when: "During class", title: "Live questions", text: "Students ask and vote. Only questions the class agrees with reach your screen.", icon: Radio },
   { key: "timed", when: "End of a lecture", title: "After class", text: "A few minutes to write. Every comment appears at the same moment.", icon: Timer },
   { key: "presentations", when: "Presentation day", title: "Presentations", text: "The class rates each presenter. Only the presenter sees the result.", icon: Presentation },
-  { key: "sealed", when: "Last week of term", title: "End of term", text: "Course feedback that stays locked until grades are out.", icon: Lock },
 ];
 
 /** H1 Home. "Start a round" → Setup → QR: two taps. */
@@ -58,7 +57,7 @@ export default function Home() {
           When do you want feedback?
         </h2>
         <p className="mt-2 text-fg-muted">Pick one to set it up.</p>
-        <ul aria-labelledby="modes" className="mt-8 grid gap-4 md:grid-cols-2">
+        <ul aria-labelledby="modes" className="mt-8 grid gap-4 lg:grid-cols-3">
           {MODES.map((m) => (
             <li key={m.key}>
               <Link

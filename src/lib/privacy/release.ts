@@ -99,17 +99,6 @@ export function releaseAverage(
 }
 
 /**
- * Post-processing of an average whose sum AND count are already noisy (e.g.
- * decrypted from noisy Paillier totals, F17). Costs no extra privacy.
- * Suppressed when the noisy count is below k.
- */
-export function averageFromNoisy(noisySum: number, noisyCount: number, k: number, lo: number, hi: number): Released {
-  if (!(noisyCount >= k)) return Object.freeze({ released: true as const, display: SUPPRESSED_LABEL, value: null });
-  const v = Math.round(Math.min(hi, Math.max(lo, noisySum / noisyCount)) * 10) / 10;
-  return Object.freeze({ released: true as const, display: `~${v.toFixed(1)}`, value: v });
-}
-
-/**
  * F21: "~60% agree" for an approved Class Gate question. Agree and voter
  * counts each get half of ε (sensitivity 1 each); the ratio is
  * post-processing, rounded to 5 %. If the noisy voter count is below k, no

@@ -52,10 +52,6 @@ export class RedisStore implements Store {
     return this.redis.hvals(key);
   }
 
-  async expireAt(key: string, expireAt: number) {
-    await this.redis.expireat(key, expireAt);
-  }
-
   async hgetall(key: string) {
     return this.redis.hgetall(key);
   }

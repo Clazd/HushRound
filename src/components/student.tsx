@@ -64,9 +64,6 @@ const RUBRIC_LABELS: Record<string, string> = {
   clarity: "Clarity",
   content: "Content",
   delivery: "Delivery",
-  teaching: "Teaching",
-  materials: "Materials",
-  pace: "Pace",
   overall: "Overall",
 };
 

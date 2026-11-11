@@ -38,10 +38,6 @@ export const CONFIG = {
     breakdown: 0.5,
     /** Per rubric criterion in a presenter report (F12), sensitivity 4. */
     rubricCriterion: 0.5,
-    /** Sealed (F17): the noisy number of encrypted ratings, sensitivity 1. */
-    sealedCount: 0.5,
-    /** Sealed (F17): each encrypted criterion total, sensitivity 5 (a dummy adds 0, a rating 1–5). */
-    sealedCriterion: 0.5,
     /** Class Gate (F21): one Sparse Vector run per approved question (classes of 60+). */
     gateDecision: 0.5,
     /** Class Gate in classes under 60: twice the budget per decision, so decisions are reliable (owner's choice). */
@@ -73,18 +69,6 @@ export const CONFIG = {
   rubric: ["clarity", "content", "delivery", "overall"] as const,
   /** F12: below this many raters the noise swamps an average (±0.8 at 10), so no average is shown or paid for. */
   rubricMinRaters: intEnv("HUSHROUND_MIN_RATERS", 10),
-  /** F16/F17 Sealed sessions (§8.6, §9 retention exception). */
-  sealed: {
-    /** Hard maximum life of a sealed session. */
-    maxDays: 60,
-    /** After it is opened, the data stays this long. */
-    afterOpenDays: 7,
-    /** Latest unseal date, so the data can still be opened before the hard maximum. */
-    maxUnsealDays: 53,
-    /** Course ratings (scores 1–5). */
-    rubric: ["teaching", "materials", "pace", "overall"] as const,
-    minPaillierBits: intEnv("HUSHROUND_MIN_PAILLIER_BITS", 2048),
-  },
   /** F21 Class Gate (docs/features/class-gate.md). */
   gate: {
     /** Share of VOTERS that must agree (owner's decision 1 and 4). */

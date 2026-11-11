@@ -4,7 +4,6 @@
  * H7 Host menu. Meant for the host's own device, never the projector: it is
  * the only page that can show the host key (behind a click), as a backup link.
  */
-import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Copy, Eye, Trash2, TriangleAlert } from "lucide-react";
 import QRCode from "qrcode";
@@ -14,7 +13,6 @@ import { usePoll } from "@/lib/client/hooks";
 import { hostKeyStore } from "@/lib/client/storage";
 import type { HostView } from "@/lib/client/types";
 import { CONFIG } from "@/lib/config";
-import { SealedShares, sealedDate } from "@/components/sealed";
 
 export default function HostMenu({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -90,16 +88,6 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
                 <p className="text-sm text-fg-muted">This session is near its limit: numbers will stop updating soon. Start a new session for more.</p>
               )}
               <p className="text-sm text-fg-muted">Auto-deletes at {new Date(view.expiresAt).toLocaleString("en-GB")}.</p>
-              {view.sealed && (
-                <p className="text-sm text-fg-muted">
-                  Sealed until {sealedDate(view.sealed.unsealAfter)}. {view.sealed.collecting ? "Collecting." : "Collection closed."}{" "}
-                  {!view.sealed.collecting && (
-                    <Link href={`/sealed/${id}`} className="font-semibold text-accent-text underline" data-testid="menu-open-results">
-                      Open results
-                    </Link>
-                  )}
-                </p>
-              )}
             </section>
 
             <section className="space-y-3 rounded-[var(--radius-card)] bg-surface p-5 elevated">
@@ -129,8 +117,6 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
                 </SecondaryButton>
               )}
             </section>
-
-            {view.sealed && <SealedShares view={view} />}
 
             {view.reports.length > 0 && (
               <section className="space-y-3 rounded-[var(--radius-card)] bg-surface p-5 elevated" data-testid="reports">

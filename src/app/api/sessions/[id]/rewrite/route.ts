@@ -1,6 +1,5 @@
 import { errorResponse, json, readJson, type RouteCtx } from "@/lib/api/http";
-import { sealedSignSeed, signItem, signPreview } from "@/lib/mix/sign";
-import { signSealed } from "@/lib/crypto/sealed";
+import { signItem, signPreview } from "@/lib/mix/sign";
 import { rewrite } from "@/lib/rewrite";
 import { countRewrite } from "@/lib/session/service";
 import { requireStudent } from "@/lib/session/student-auth";
@@ -35,8 +34,6 @@ export async function POST(req: Request, ctx: RouteCtx) {
       preview,
       previewSig: signPreview(doc.id, doc.round.n, preview),
       itemSig: signItem(doc.id, doc.round.n, item),
-      // Sealed sessions: an Ed25519 signature the opener's browser verifies after decryption.
-      ...(doc.sealed ? { sealSig: signSealed(sealedSignSeed(doc.id), doc.id, item) } : {}),
     });
   } catch (err) {
     return errorResponse(err);

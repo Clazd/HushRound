@@ -9,14 +9,13 @@
 
 The plan aimed to use every course topic. The course only requires the project to relate to the course, so features that existed only to cover a topic were removed (see "Removed" below).
 
-## The four modes
+## The three modes
 
 | Mode | What happens | Main privacy techniques (course topics) |
 |---|---|---|
 | **After class** | Students write; comments are rewritten, mixed and all shown together. Class Voice merges similar comments; students can co-sign them. Optional context question with a safe group summary. | Mixing and "I'm done" for everyone (13), text anonymization and the k-threshold (08), l-diversity / t-closeness (09), release pipeline (10), differential privacy (11) |
 | **Live questions** | Students ask and vote during class. Only questions the class agrees with reach the screen. | Pool mix (13), text anonymization and an insult filter (08), k voters + Sparse Vector Technique (11) |
 | **Presentations** | Students rate each presenter; only the presenter sees their feedback, through a one-time QR. | Mixing (13), DP averages (11) |
-| **End of term** | Course feedback locked until grades are out; opening early needs the class rep. | Shamir secret sharing 2-of-3 (03), Paillier encrypted ratings with encrypted DP noise (04, 11) |
 
 ## Run it
 
@@ -52,10 +51,9 @@ npm run eval                   # §13 evaluation → eval/results/ (tables, CSV,
 | Release pipeline, discrete Laplace noise, ε budget, weather | `src/lib/privacy/` |
 | Live questions (Class Gate) | `src/lib/session/gate.ts`, `src/lib/privacy/svt.ts`, `src/lib/rewrite/abuse.ts`, `src/components/gate.tsx` |
 | Presentations | `finalizePresentation` / `claimReport` in `src/lib/session/service.ts`, `src/app/report/` |
-| End of term | `src/lib/crypto/sealed.ts`, `src/lib/crypto/paillier.ts`, `src/lib/crypto/ecies.ts`, `src/lib/session/sealed.ts`, `src/lib/client/sealed.ts`, `src/app/sealed/`, `src/app/rep/` |
 | Evaluation (§13) | `eval/`, results in `eval/results/` |
 
-Crypto libraries: `shamir-secret-sharing` (independently audited), `paillier-bigint`, `@noble/curves` (X25519, Ed25519), `@noble/ciphers` (AES-GCM), `@noble/hashes`.
+Crypto library: `@noble/hashes` (SHA-256, HMAC).
 
 ## Removed
 
@@ -67,6 +65,7 @@ Built earlier and removed because they existed mainly to cover course topics, no
 | Two-server tally and the garbled-circuit yes/no alert (Server B) | One server was chosen; a second service only helps if someone independent runs it |
 | Compare two sections (private set intersection) | Rare use case with hand-typed input |
 | Speed-test page (Paillier vs two servers) | A report tool, not a feature |
+| End of term (course feedback locked until grades are out: Shamir 2-of-3 key sharing and Paillier encrypted ratings) | Universities already run their own course evaluations, and a QR code scanned in class doesn't suit feedback collected across a term |
 
 They are in the git history (before commit "Remove features that existed only for topic coverage") if they are ever needed again.
 
@@ -86,7 +85,6 @@ They are in the git history (before commit "Remove features that existed only fo
 | Co-sign counts, per round (sensitivity 3) | 0.5 |
 | Safe breakdown, per round (only with a context question) | 0.5 |
 | Rating averages, per presenter (4 criteria × 0.5; only with 10+ raters) | 2.0 |
-| End of term, at close: noisy number of ratings + 4 criterion totals | 2.5 |
 | Live questions: one decision per approved question (failures cost nothing more) | 0.5 (1.0 under 60 students) |
 | Live questions: "~N% agree" per approved question | 0.3 |
 | **Cap** | **5.0** |
@@ -124,13 +122,6 @@ High privacy halves every value, including the cap. In practice: two full "After
 - **One decision per question**, at the end of its 3-minute window, with a Sparse Vector test that is paid when it starts, so repeated checking can't wear the protection down.
 - **Insults are rejected before any AI call** and again after the rewrite; only the author's phone is told, nothing is stored.
 
-### End of term
-
-- **The server never holds two key shares.** The professor's browser creates the key, keeps one share, shows the class rep's share once as a QR on the professor's own device (in the URL fragment, never sent to the server), and sends only the third share, released from the grades date on.
-- **Comments are encrypted on the phone** and are the same size whether real or a dummy; the server signs approved comments so the opener can drop anything that skipped the privacy check.
-- **The server keeps one running Paillier total**, adds encrypted noise at close and deletes the exact total.
-- **Retention:** 60 days maximum; once opened, 7 more days.
-
 ### Everywhere
 
 - **The bot check is a proof-of-work challenge** (no third-party CAPTCHA).
@@ -140,7 +131,5 @@ High privacy halves every value, including the cap. In practice: two full "After
 
 - **Small classes are noisy.** Live questions under ~20 voters can approve a weak question about one time in ten; rating averages need 10+ raters.
 - **The insult filter is a word list** and misses creative abuse.
-- **Range checks on encrypted ratings are not solved**; End of term discards totals no honest class could produce.
-- **Semi-honest model:** the professor's browser is trusted to forget the class rep's share.
 - **The AI sees the text** before it is rewritten; the student screen says so.
 - **The authorship result in `eval/results/authorship.md` uses synthetic writers** until real, consented samples are put in `eval/data/authorship.jsonl` (git-ignored).

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { RewriteError } from "../rewrite/types";
 import { GateError } from "../session/gate";
-import { SealedError } from "../session/sealed";
 import { SessionError } from "../session/service";
 
 export function json(data: unknown, status = 200) {
@@ -33,7 +32,7 @@ export function deviceToken(req: Request): string | null {
 }
 
 export function errorResponse(err: unknown) {
-  if (err instanceof SessionError || err instanceof SealedError || err instanceof GateError) return json({ error: err.message }, err.status);
+  if (err instanceof SessionError || err instanceof GateError) return json({ error: err.message }, err.status);
   if (err instanceof BadRequest) return json({ error: err.message }, 400);
   if (err instanceof RewriteError) {
     const status = err.code === "unavailable" ? 503 : 422;

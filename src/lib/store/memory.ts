@@ -85,11 +85,6 @@ export class MemoryStore implements Store {
     return e && e.kind === "hash" ? [...e.value.values()] : [];
   }
 
-  async expireAt(key: string, expireAt: number) {
-    const e = this.live(key);
-    if (e) e.exp = expireAt;
-  }
-
   async hgetall(key: string) {
     const e = this.live(key);
     return e && e.kind === "hash" ? Object.fromEntries(e.value) : {};

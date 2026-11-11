@@ -8,7 +8,7 @@
  * Signatures cover content, session and round. They never involve the device
  * token, so they create no link to the device.
  */
-import { hmacBytes, hmacHex, safeEqual } from "../crypto/hash";
+import { hmacHex, safeEqual } from "../crypto/hash";
 import type { PoolItem, Preview } from "../rewrite/types";
 import { serverSecret } from "../secret";
 
@@ -30,14 +30,4 @@ export function signItem(sessionId: string, round: number, item: PoolItem): stri
 
 export function verifyItem(sessionId: string, round: number, item: PoolItem, sig: unknown): boolean {
   return typeof sig === "string" && safeEqual(signItem(sessionId, round, item), sig);
-}
-
-/**
- * Sealed sessions (F16): the server signs approved comments with Ed25519 so
- * the OPENER can check them after decryption (the server only ever sees
- * ciphertext at "I'm done"). One key per session, derived from the server
- * secret, so no key needs storing.
- */
-export function sealedSignSeed(sessionId: string): Uint8Array {
-  return hmacBytes(serverSecret(), `ed25519|sealed|${sessionId}`);
 }
