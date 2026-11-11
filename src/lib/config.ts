@@ -36,10 +36,6 @@ export const CONFIG = {
     cosign: 0.5,
     /** Per round, only when a context question is on: the safe breakdown (F14). */
     breakdown: 0.5,
-    /** Per live release in central mode (F10). */
-    liveRelease: 0.1,
-    /** Per reported bit in local-DP mode (F11); a window reports two bits. */
-    ldpBit: 0.5,
     /** Per rubric criterion in a presenter report (F12), sensitivity 4. */
     rubricCriterion: 0.5,
     /** Sealed (F17): the noisy number of encrypted ratings, sensitivity 1. */
@@ -69,8 +65,8 @@ export const CONFIG = {
   /** F13 co-sign: window after the reveal, and statements per device. */
   cosignWindowSec: intEnv("HUSHROUND_COSIGN_SEC", 60),
   cosignMax: 3,
-  /** F15 pool mix + F10 release cap + F11 local DP threshold. */
-  live: { minTaps: 3, minIntervalSec: intEnv("HUSHROUND_LIVE_INTERVAL_SEC", 60), maxReleases: 10, ldpThreshold: 100 },
+  /** Live questions (F21): questions are released to the class in batches of at least 3, at most once per window. */
+  live: { minTaps: 3, minIntervalSec: intEnv("HUSHROUND_LIVE_INTERVAL_SEC", 60) },
   /** F14 safe breakdown checks. */
   breakdown: { k: 5, l: 2, t: 0.25, maxOptions: 5 },
   /** F12 rubric criteria (scores clamped to 1–5). */
@@ -88,20 +84,6 @@ export const CONFIG = {
     /** Course ratings (scores 1–5). */
     rubric: ["teaching", "materials", "pace", "overall"] as const,
     minPaillierBits: intEnv("HUSHROUND_MIN_PAILLIER_BITS", 2048),
-  },
-  /**
-   * F18/F19 two-server demo. Server B is a separate deployment of this app
-   * with HUSHROUND_ROLE=b and its own store. Both sides share an HMAC secret
-   * that authenticates A→B calls only.
-   */
-  twoServer: {
-    /** Additive shares live in Z_(2^32). */
-    modulusBits: 32,
-    /** F19 circuit width. The plan's 8-bit adder plus room for DP noise (see README). */
-    circuitBits: 10,
-    /** Added to A's input so negative noise never wraps around. */
-    offset: 256,
-    defaultAlertPercent: 30,
   },
   /** F21 Class Gate (docs/features/class-gate.md). */
   gate: {

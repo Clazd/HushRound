@@ -84,40 +84,6 @@ test("SP5 + SP8: Class Voice, co-sign and a safe breakdown", async ({ browser, p
   for (const s of students) await s.ctx.close();
 });
 
-test("SP6: live signals are pooled, released in batches, with a cooldown", async ({ browser, page, context, baseURL }) => {
-  const urls: string[] = [];
-  recordRequests(context, urls);
-  // The tap buttons are no longer on the website; they stay reachable for the report at /new?mode=signals.
-  await page.goto("/new?mode=signals");
-  await expect(page.getByTestId("mode-name")).toHaveText("Live signals");
-  await page.getByTestId("start").click();
-  await expect(page.getByTestId("live-board")).toBeVisible();
-  const students = await phones(browser, await scanQr(page), 5, urls);
-
-  // Nothing is shown until a batch is released.
-  await expect(page.getByTestId("gauge-lost")).toContainText("–");
-  for (let i = 0; i < students.length; i++) {
-    const p = students[i].page;
-    await expect(p.getByTestId("s7")).toBeVisible();
-    await p.getByTestId(i < 4 ? "tap-lost" : "tap-fast").click();
-    await expect(p.getByTestId("live-status")).toHaveText("Counted in the next update.");
-    // Cooldown: one tap per release window.
-    await expect(p.getByTestId("tap-lost")).toBeDisabled();
-  }
-  // The projector did not change because of individual taps.
-  await expect(page.getByTestId("gauge-lost")).toContainText("–");
-  // After the interval, one noisy batch.
-  await expect(page.getByTestId("gauge-lost")).toContainText(/~\d+|few/, { timeout: 25_000 });
-  await expect(page.getByTestId("gauge-fast")).toContainText(/~\d+|few/);
-  await expect(students[0].page.getByTestId("tap-lost")).toBeEnabled({ timeout: 10_000 });
-
-  await endEarly(page);
-  await expect(page.getByTestId("live-next")).toContainText("Session ended");
-  await expect(students[0].page.getByTestId("live-finished")).toBeVisible({ timeout: 10_000 });
-  expect(thirdParty(urls, baseURL!)).toEqual([]);
-  for (const s of students) await s.ctx.close();
-});
-
 test("SP7: a presenter report opens only through its own one-time QR", async ({ browser, page, context, baseURL }) => {
   const urls: string[] = [];
   recordRequests(context, urls);

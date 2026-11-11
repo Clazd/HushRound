@@ -25,7 +25,7 @@ import {
   WeatherHero,
   formatClock,
 } from "@/components/ui";
-import { BreakdownCard, ClassVoiceSection, LiveBoard, PresenterHandOff } from "@/components/host";
+import { BreakdownCard, ClassVoiceSection, PresenterHandOff } from "@/components/host";
 import { SealedBoard } from "@/components/sealed";
 import { GateBoard } from "@/components/gate";
 import { api } from "@/lib/client/api";
@@ -130,7 +130,7 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
       setOpen={setMenuOpen}
       paused={r.paused}
       canPause={r.phase === "writing" && localPhase === "writing" && !view.sealed}
-      canEnd={r.phase === "writing" || (r.phase === "live" && !view.live?.ended && !view.gate?.ended)}
+      canEnd={r.phase === "writing" || (r.phase === "live" && !view.gate?.ended)}
       endLabel={view.settings.mode === "live" ? "End session" : view.sealed ? "Stop collecting" : "End round"}
       busy={busy}
       onPause={() => act(r.paused ? "resume" : "pause")}
@@ -242,14 +242,6 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
     );
   }
 
-  if (view.live) {
-    const liveJoinUrl = `${typeof window === "undefined" ? "" : window.location.origin}/j/${view.joinCode}`;
-    return (
-      <ThemeRoot theme="day">
-        <LiveBoard view={view} now={now} joinUrl={liveJoinUrl} corner={corner} />
-      </ThemeRoot>
-    );
-  }
 
   if (r.phase === "below_k") {
     return (

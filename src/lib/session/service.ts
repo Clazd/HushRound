@@ -2,7 +2,7 @@
  * Session lifecycle for all modes: create, join, rounds, the timed mix (F1),
  * "I'm done" (F3), the k-threshold (F6), Class Voice and co-sign (F7, F13),
  * safe breakdowns (F14), presenter reports (F12) and the release step (F8/F9).
- * Live signals live in ./live.ts.
+ * Live questions (Class Gate) live in ./gate.ts.
  *
  * State only advances when someone asks for it (lazy transitions under a
  * lock), so no background worker is needed and every instance agrees.
@@ -22,7 +22,6 @@ import { weatherFromNoisy } from "../privacy/weather";
 import { type PoolItem, type Tag, TAGS } from "../rewrite/types";
 import { getStore, LockBusy, type Store, withLock } from "../store";
 import { cluster } from "../voice";
-import { advanceLive, endLive, type HostLiveView, hostLiveView, newLiveState, type StudentLiveView, studentLiveView } from "./live";
 import { advanceGate, endGate, gateDue, type HostGateView, hostGateView, newGateState, type StudentGateView, studentGateView } from "./gate";
 import {
   acceptSealed,
@@ -40,7 +39,6 @@ import {
 import {
   type Batch,
   K,
-  type LiveTally,
   type Mode,
   type Phase,
   type PresenterReport,
@@ -80,9 +78,6 @@ export interface SettingsInput {
   context?: unknown;
   /** Presentation rounds: label of the first presenter. */
   label?: unknown;
-  liveTally?: unknown;
-  alertPercent?: unknown;
-  gate?: unknown;
 }
 
 const clampInt = (v: unknown, lo: number, hi: number, fallback: number) => {
@@ -102,8 +97,6 @@ export function normaliseContext(input: unknown): SessionSettings["context"] {
 
 export function normaliseSettings(input: SettingsInput): SessionSettings {
   const mode: Mode = input.mode === "live" || input.mode === "presentations" || input.mode === "sealed" ? input.mode : "timed";
-  const gate = mode === "live" && input.gate === true;
-  const liveTally: LiveTally = mode === "live" && !gate && (input.liveTally === "two-server" || input.liveTally === "alert") ? input.liveTally : "single";
   const sizeRaw = Number(input.expectedClassSize);
   return {
     mode,
@@ -116,9 +109,6 @@ export function normaliseSettings(input: SettingsInput): SessionSettings {
     individualComments: input.individualComments === "always" ? "always" : "auto",
     // The context question only makes sense for timed comment rounds.
     context: mode === "timed" ? normaliseContext(input.context) : null,
-    liveTally,
-    alertPercent: clampInt(input.alertPercent, 5, 95, CONFIG.twoServer.defaultAlertPercent),
-    gate,
   };
 }
 
@@ -182,8 +172,6 @@ function newRound(n: number, now: number, timerSec: number, label: string | null
 export interface CreateExtras {
   /** Sealed mode: public keys, key box and the server's share, from the host's browser. */
   sealed?: unknown;
-  /** Two-server live modes: Server B's public key (fetched from Server B by the route). */
-  serverBKey?: string | null;
 }
 
 export async function createSession(
@@ -194,9 +182,6 @@ export async function createSession(
 ): Promise<{ doc: SessionDoc; hostKey: string }> {
   const settings = normaliseSettings(input);
   const sealedSetup = settings.mode === "sealed" ? validateSealedInput(extras.sealed, now) : null;
-  if (settings.mode === "live" && settings.liveTally !== "single" && !extras.serverBKey) {
-    throw new SessionError("Two-server counting needs Server B, which isn't set up on this deployment.", 400);
-  }
   const id = randomId(12);
   const hostKey = randomId(32);
   const budget = newBudget(settings.privacyLevel);
@@ -220,8 +205,8 @@ export async function createSession(
     round,
     budget,
     joined: { closed: 0, noisyIncrements: [] },
-    live: settings.mode === "live" && !settings.gate ? newLiveState(now, settings.liveTally === "single" ? null : (extras.serverBKey ?? null)) : null,
-    gate: settings.gate ? newGateState(now) : null,
+    // Live mode is Class Gate: students ask and vote (F21).
+    gate: settings.mode === "live" ? newGateState(now) : null,
     sealed: sealedSetup ? { ...sealedSetup.state, signPub: signPubFromSeed(sealedSignSeed(id)) } : null,
   };
   await store.set(K.session(id), JSON.stringify(doc), expSec(doc), { nx: true });
@@ -498,7 +483,6 @@ function due(doc: SessionDoc, now: number): boolean {
   if (r.phase === "writing" && r.pausedRemainingMs === null && now >= r.writingEndsAt) return true;
   if (r.phase === "closing" && now >= r.closingEndsAt) return true;
   if (r.phase === "released" && r.cosignEndsAt !== null && !r.cosignReleased && now >= r.cosignEndsAt) return true;
-  if (r.phase === "live" && doc.live && !doc.live.ended && now - doc.live.windowStartedAt >= CONFIG.live.minIntervalSec * 1000) return true;
   return false;
 }
 
@@ -528,7 +512,6 @@ export async function advance(store: Store, doc: SessionDoc, now: number): Promi
     await releaseCosign(store, doc);
     changed = true;
   }
-  if (r.phase === "live" && (await advanceLive(store, doc, now))) changed = true;
   return changed;
 }
 
@@ -578,12 +561,6 @@ export async function hostAction(id: string, act: HostAction, now = Date.now(), 
       if (doc.gate) {
         if (act.action !== "end" || doc.gate.ended) throw new SessionError("Nothing to do", 409);
         await endGate(store, doc);
-        await saveSession(store, doc);
-        return doc;
-      }
-      if (doc.settings.mode === "live") {
-        if (act.action !== "end" || !doc.live || doc.live.ended) throw new SessionError("Nothing to do", 409);
-        await endLive(store, doc, now);
         await saveSession(store, doc);
         return doc;
       }
@@ -826,7 +803,6 @@ export interface StudentView {
   context: SessionSettings["context"];
   /** S6: statements to co-sign after the reveal. */
   cosign: { statements: { statement: string; tag: Tag }[]; endsAt: number; open: boolean; mine: number[] } | null;
-  live: StudentLiveView | null;
   /** Sealed mode: the rule students see, plus the public keys their phone encrypts to. */
   sealed: (SealedPublicView & { commentPub: string; paillier: { n: string; g: string } }) | null;
   /** F21 Class Gate: the vote list (the same for every phone). */
@@ -857,7 +833,6 @@ export async function studentView(doc: SessionDoc, tokenH: string, now = Date.no
             mine: r.cosignReleased ? [] : await cosigned(store, doc, tokenH),
           }
         : null,
-    live: doc.live ? await studentLiveView(store, doc, tokenH) : null,
     sealed: doc.sealed
       ? { ...sealedPublicView(doc, now), commentPub: doc.sealed.commentPub, paillier: doc.sealed.paillier }
       : null,
@@ -875,7 +850,6 @@ export interface HostView {
   joinCodeRotatesAt: number;
   batch: Batch | null;
   cosignEndsAt: number | null;
-  live: HostLiveView | null;
   /** Presenter report links. Tokens are included only for the host menu, never for the projector. */
   reports: { round: number; label: string | null; claimed: boolean; token: string | null }[];
   budget: { spent: number; cap: number; remaining: number };
@@ -930,7 +904,6 @@ export async function hostView(
     joinCodeRotatesAt: rotatesAt,
     batch,
     cosignEndsAt: doc.round.cosignReleased ? null : doc.round.cosignEndsAt,
-    live: doc.live ? hostLiveView(doc) : null,
     reports,
     budget: { spent: doc.budget.spent, cap: doc.budget.cap, remaining: remaining(doc.budget) },
     expiresAt: doc.expiresAt,

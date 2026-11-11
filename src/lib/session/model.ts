@@ -7,8 +7,6 @@ import type { PoolItem, Tag } from "../rewrite/types";
 
 export type Mode = "timed" | "live" | "presentations" | "sealed";
 
-/** How live taps are counted: one server with a pool mix (F15), two servers with additive shares (F18), or a yes/no alert only (F19). */
-export type LiveTally = "single" | "two-server" | "alert";
 
 export interface SessionSettings {
   mode: Mode;
@@ -25,12 +23,6 @@ export interface SessionSettings {
   individualComments: "auto" | "always";
   /** F14: at most ONE opt-in context question per session, answered by tapping. */
   context: { question: string; options: string[] } | null;
-  /** Live mode only (Phase 3 demos need Server B). */
-  liveTally: LiveTally;
-  /** F19: alert when at least this percent of reporting devices are lost. */
-  alertPercent: number;
-  /** F21: live mode with Class Gate (ask + vote) instead of the two tap buttons. */
-  gate: boolean;
 }
 
 /**
@@ -58,38 +50,6 @@ export interface RoundState {
   cosignReleased: boolean;
 }
 
-export interface LiveRelease {
-  lost: Released;
-  fast: Released;
-  /** True when this window used local DP (F11). */
-  ldp: boolean;
-}
-
-/** Live signals state (F10, F11, F15). `pool` and `reports` are true values and never leave the server. */
-export interface LiveState {
-  windowId: number;
-  windowStartedAt: number;
-  ldp: boolean;
-  pool: { lost: number; fast: number };
-  reports: { n: number; lost: number; fast: number };
-  releases: LiveRelease[];
-  /** No more updates: ended by the host, release cap reached, or ε used up. */
-  ended: boolean;
-  exhausted: boolean;
-  /** F18/F19: Server B's public key, pinned at creation; null in pool mode. */
-  serverBKey: string | null;
-  /** F19: one yes/no answer per window ("Re-explain needed?"). */
-  alerts: LiveAlert[];
-  /** F18/F19: the window could not be counted (Server B unreachable). */
-  failedWindows: number;
-}
-
-export interface LiveAlert {
-  /** True when the noisy "I'm lost" count reached the threshold. Nothing else is revealed. */
-  alert: boolean;
-  percent: number;
-}
-
 export interface JoinedState {
   /** Session-relative end (ms) of each closed window, and its noisy increment. */
   closed: number;
@@ -107,7 +67,6 @@ export interface SessionDoc {
   round: RoundState;
   budget: Budget;
   joined: JoinedState;
-  live: LiveState | null;
   /** F16/F17: Sealed mode only. */
   sealed: SealedState | null;
   /** F21: Class Gate only (absent on older documents). */
@@ -239,12 +198,10 @@ export const K = {
   cosign: (id: string, round: number) => `s:${id}:r:${round}:cosign`,
   report: (id: string, round: number) => `s:${id}:r:${round}:report`,
   done: (id: string, round: number) => `s:${id}:r:${round}:done`,
-  liveTapped: (id: string, window: number) => `s:${id}:live:${window}`,
   aiCalls: (id: string) => `s:${id}:ai`,
   lastAggregates: (id: string) => `s:${id}:agg`,
   sealedBlobs: (id: string) => `s:${id}:sealed:blobs`,
   sealedShare: (id: string) => `s:${id}:sealed:share`,
-  liveShares: (id: string, window: number) => `s:${id}:live:${window}:shares`,
   gatePool: (id: string) => `s:${id}:gate:pool`,
   gateVotes: (id: string, item: string) => `s:${id}:gate:votes:${item}`,
   gateAsks: (id: string, window: number) => `s:${id}:gate:asks:${window}`,

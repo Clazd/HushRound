@@ -1,12 +1,11 @@
 "use client";
 
-/** Phase 2 projector pieces: Class Voice results, safe breakdown, live board, presenter hand-off. */
+/** Projector pieces: Class Voice results, safe breakdown, presenter hand-off. */
 import { useState } from "react";
-import { CloudFog, Gauge, SkipForward, Users } from "lucide-react";
-import { ClassVoiceCard, JoinedCounter, NoiseNote, PrimaryButton, QRPanel, TrustLine, formatClock } from "@/components/ui";
+import { SkipForward, Users } from "lucide-react";
+import { ClassVoiceCard, PrimaryButton, TrustLine, formatClock } from "@/components/ui";
 import type { HostView } from "@/lib/client/types";
 import { CONFIG } from "@/lib/config";
-import type { Released } from "@/lib/privacy/release";
 
 type Batch = NonNullable<HostView["batch"]>;
 
@@ -78,84 +77,6 @@ export function BreakdownCard({ breakdown }: { breakdown: NonNullable<Batch["bre
       {breakdown.hidden && breakdown.groups.length > 0 && <p className="text-xl text-fg-muted">Some groups are hidden so no one can be singled out.</p>}
       <p className="text-lg text-fg-muted">Groups that differ a lot from the class are merged or hidden on purpose: that protects their members.</p>
     </section>
-  );
-}
-
-// ---------------------------------------------------------------- live board
-
-function Gauge2({ icon, label, value, color }: { icon: React.ReactNode; label: string; value: Released | null; color: string }) {
-  return (
-    <div className="flex-1 rounded-[var(--radius-card)] bg-surface p-8 elevated" data-testid={`gauge-${label === "I'm lost" ? "lost" : "fast"}`}>
-      <p className="flex items-center gap-3 text-[32px] font-semibold" style={{ color }}>
-        {icon} {label}
-      </p>
-      <p className="font-heading text-[96px] font-bold leading-none tabular">{value ? (value.value === null ? "few" : value.display) : "–"}</p>
-    </div>
-  );
-}
-
-export function LiveBoard({ view, now, joinUrl, corner }: { view: HostView; now: number; joinUrl: string; corner: React.ReactNode }) {
-  const live = view.live!;
-  const latest = live.releases.at(-1) ?? null;
-  const latestAlert = live.alerts.at(-1) ?? null;
-  const done = live.ended || live.exhausted;
-  const updates = live.releases.length + live.alerts.length;
-  return (
-    <main className="grid min-h-dvh grid-cols-1 gap-8 p-8 lg:grid-cols-[minmax(0,38fr)_minmax(0,62fr)]" data-testid="live-board">
-      <QRPanel url={joinUrl} code={view.joinCode} />
-      <section className="flex flex-col justify-between gap-8">
-        <div className="flex items-start justify-between gap-4">
-          <h1 className="font-heading text-[64px] font-bold leading-tight">Live signals</h1>
-          {corner}
-        </div>
-        {live.tally === "alert" ? (
-          <div className="rounded-[var(--radius-card)] bg-surface p-8 elevated" data-testid="alert-card">
-            <p className="flex items-center gap-3 text-[32px] font-semibold" style={{ color: "var(--tag-confusion)" }}>
-              <CloudFog aria-hidden className="size-9" /> Re-explain needed?
-            </p>
-            <p className="font-heading text-[96px] font-bold leading-none" data-testid="alert-answer">
-              {latestAlert === null ? "–" : latestAlert.alert ? "Yes" : "No"}
-            </p>
-            <p className="mt-3 text-2xl text-fg-muted">
-              “Yes” when about {view.settings.alertPercent}% or more of the phones say “I&apos;m lost”. Demo: the two servers compare
-              their random shares in a garbled circuit, so no count exists anywhere, only this answer.
-            </p>
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-6">
-            <Gauge2 icon={<CloudFog aria-hidden className="size-9" />} label="I'm lost" value={latest?.lost ?? null} color="var(--tag-confusion)" />
-            <Gauge2 icon={<Gauge aria-hidden className="size-9" />} label="Too fast" value={latest?.fast ?? null} color="var(--tag-concern)" />
-          </div>
-        )}
-        <div className="space-y-2 text-[32px]">
-          <p data-testid="live-next" className="tabular">
-            {done
-              ? live.ended
-                ? "Session ended. No more updates."
-                : "Updates finished for this session."
-              : now >= live.nextReleaseAt
-                ? live.reporting
-                  ? "Next update when at least 3 phones have reported"
-                  : "Next update when at least 3 taps have arrived"
-                : `Next update in ${formatClock(live.nextReleaseAt - now)}`}
-          </p>
-          <p className="text-2xl text-fg-muted tabular">
-            Update {updates} · {live.releasesLeft} left
-            {live.tally === "two-server" ? " · counted by two servers; neither saw a single tap" : ""}
-          </p>
-          {live.failedWindows > 0 && (
-            <p className="text-2xl text-fg-muted" data-testid="failed-windows">
-              Server B didn&apos;t answer for {live.failedWindows === 1 ? "one update" : "some updates"}; those were skipped.
-            </p>
-          )}
-          <NoiseNote className="!text-xl" />
-        </div>
-        <div className="flex flex-wrap items-center gap-8">
-          <JoinedCounter joined={view.joined} large />
-          <TrustLine large />
-        </div>
-      </section>
-    </main>
   );
 }
 

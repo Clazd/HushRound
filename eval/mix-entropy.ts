@@ -1,5 +1,5 @@
 /**
- * §13 Mixing (F1, F15): anonymity set size, normalised entropy d = H / log2 N,
+ * §13 Mixing (F1, F21 live questions): anonymity set size, normalised entropy d = H / log2 N,
  * and the delay that mixing adds. Uses the product's own shuffle and the
  * same retention rule as the live pool (keep a random part, release ≥ 3).
  */
@@ -40,7 +40,7 @@ function timed(): string {
 /** One simulated 10-minute lecture with the live pool mix. Returns per-tap (release index, delay, pool size at release). */
 function lecture(N: number, tapsPerStudentPerMin: number, target: number) {
   const W = CONFIG.live.minIntervalSec;
-  const minutes = CONFIG.live.maxReleases;
+  const minutes = 10;
   const taps: { id: number; t: number }[] = [{ id: -1, t: target }];
   for (let s = 0; s < N; s++) {
     let t = 0;
@@ -97,21 +97,21 @@ function live(): string {
     rows.push([N, fmt(set / n, 1), minSet, fmt(H, 2), `${fmt(delay / n, 0)} s`, `${fmt(delays[Math.floor(0.95 * delays.length)], 0)} s`]);
   }
   return [
-    "## Live pool mix (F15)",
+    "## Live questions pool mix (F21, same rule as F15)",
     "",
-    `${SIMS} simulated 10-minute lectures per row; each student taps about once every 5 minutes; release window ${CONFIG.live.minIntervalSec} s, at least ${CONFIG.live.minTaps} taps per release, a random part kept back each time.`,
+    `${SIMS} simulated 10-minute lectures per row; each student asks about once every 5 minutes; release window ${CONFIG.live.minIntervalSec} s, at least ${CONFIG.live.minTaps} questions per release, a random part kept back each time.`,
     "",
-    "- **Anonymity set**: taps in the pool when the target's tap was released (any of them could be the target's).",
-    "- **Release entropy**: how uncertain an observer who SAW the tap is about which release carries it (0 bits = always the next one).",
+    "- **Anonymity set**: questions in the pool when the target's question was released (any of them could be the target's).",
+    "- **Release entropy**: how uncertain an observer who SAW the student write is about which release carries the question (0 bits = always the next one).",
     "",
     mdTable(["Class size", "Mean anonymity set", "Smallest set", "Release entropy (bits)", "Mean added delay", "95th percentile delay"], rows),
     "",
-    `A tap is never released alone (minimum set ${CONFIG.live.minTaps}), and random retention spreads a tap over several releases, which is what defeats "the counter went up right after she tapped". The cost is delay.`,
+    `A question is never released alone (minimum set ${CONFIG.live.minTaps}), and random retention spreads a question over several releases, which is what defeats "a question appeared right after she typed". The cost is delay.`,
     "",
   ].join("\n");
 }
 
 export function run() {
   console.log("Mix entropy");
-  save("mix-entropy.md", ["# Mixing (F1, F15)", "", timed(), live()].join("\n"));
+  save("mix-entropy.md", ["# Mixing (F1, live questions)", "", timed(), live()].join("\n"));
 }

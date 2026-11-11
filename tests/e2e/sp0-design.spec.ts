@@ -32,7 +32,7 @@ test("styleguide renders every component in Night and Day", async ({ page, conte
 test("no third-party requests on any static page", async ({ page, context, baseURL }) => {
   const urls: string[] = [];
   recordRequests(context, urls);
-  for (const path of ["/", "/new", "/join", "/j/ZZZZZZ", "/styleguide", "/p/doesnotexist1", "/r/doesnotexist1", "/host/doesnotexist1", "/new?mode=sealed", "/sealed/doesnotexist1", "/rep/doesnotexist1", "/compare", "/compare/doesnotexist1", "/lab", "/new?mode=gate"]) {
+  for (const path of ["/", "/new", "/join", "/j/ZZZZZZ", "/styleguide", "/p/doesnotexist1", "/r/doesnotexist1", "/host/doesnotexist1", "/new?mode=sealed", "/sealed/doesnotexist1", "/rep/doesnotexist1", "/new?mode=gate"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
   }

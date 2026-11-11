@@ -202,3 +202,4 @@ q_i = agree_i − τ · voters_i  ≥ 0 ?
 - **Insult filter:** rule-based, run before any AI call and again on the rewritten text: profanity and slurs always, insult words only when aimed at a person ("you are useless", "stupid prof"), so "is this a stupid question?" passes. A word list misses creative abuse.
 - **Not built:** local DP for the presets in classes of 100+ (the presets use the central Sparse Vector test like every other item), and the optional two-server tie-in.
 - **Class Gate is a choice inside Live signals** ("What students can do": Tap signals / Class Gate). The tap mode, with all its Phase 2 and 3 options, is unchanged.
+- **Later (owner's request): the two preset questions were removed.** "The pace is too fast" and "I'm lost" were too general for a professor to act on. Live questions now has only questions written by students, and the "I'm lost / Too fast" tap mode was removed from the app too.

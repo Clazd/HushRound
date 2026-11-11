@@ -37,7 +37,7 @@ import { usePoll, useReducedMotionPref, useServerNow } from "@/lib/client/hooks"
 import { deviceTokenStore } from "@/lib/client/storage";
 import type { RewriteResponse, StudentView } from "@/lib/client/types";
 import { CONFIG } from "@/lib/config";
-import { CoSign, ContextQuestion, LiveSignals, Rubric } from "@/components/student";
+import { CoSign, ContextQuestion, Rubric } from "@/components/student";
 import { buildDoneBody, type FinalInner } from "@/lib/mix/final-message";
 import { buildSealedMessage } from "@/lib/client/sealed";
 import { sealedRule } from "@/components/sealed";
@@ -295,14 +295,6 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
     );
   }
 
-  // S7: live signals.
-  if (phase === "live" || phase === "ended") {
-    return (
-      <Shell header={header}>
-        <LiveSignals id={id} view={view} headers={headers} now={now} onRefresh={refresh} />
-      </Shell>
-    );
-  }
 
   // S5: round end. The same screen for everyone.
   if (phase === "closing") {

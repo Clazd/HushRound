@@ -4,9 +4,7 @@ import { encodeFinalPayload } from "@/lib/mix/final-message";
 import { signItem } from "@/lib/mix/sign";
 import { emptyCounts, orderedEmd, safeBreakdown, type SentimentCounts } from "@/lib/privacy/breakdown";
 import { isReleased, releaseAverage } from "@/lib/privacy/release";
-import { randomizedResponse, rrEstimate, rrStandardError, rrTruthProbability } from "@/lib/privacy/rr";
 import type { PoolItem, Tag } from "@/lib/rewrite/types";
-import { advanceLive, ldpReport, splitPool, tap } from "@/lib/session/live";
 import { K, type SessionDoc } from "@/lib/session/model";
 import {
   claimReport,
@@ -14,9 +12,7 @@ import {
   hostAction,
   hostView,
   joinSession,
-  joinWindowEndMs,
   loadAndAdvance,
-  loadSession,
   setCosign,
   studentView,
   submitFinal,
@@ -168,160 +164,6 @@ describe("SP5: Class Voice (F7)", () => {
 });
 
 // ================================================================ SP6
-
-describe("SP6: live signals (F10, F11, F15)", () => {
-  async function live(size?: number) {
-    const { doc } = await createSession({ mode: "live", expectedClassSize: size }, clock, store);
-    return doc;
-  }
-  const taps = async (doc: SessionDoc, n: number, signal: "lost" | "fast" = "lost") => {
-    const tokens = await join(doc, n);
-    for (const t of tokens) await tap(store, doc, tokenHash(t), signal);
-    return tokens;
-  };
-
-  it("splitPool keeps every tap either released or retained", () => {
-    for (let i = 0; i < 200; i++) {
-      const { released, retained } = splitPool({ lost: 7, fast: 5 }, 8);
-      expect(released.lost + released.fast).toBe(8);
-      expect(released.lost + retained.lost).toBe(7);
-      expect(released.fast + retained.fast).toBe(5);
-    }
-  });
-
-  it("a single tap is never released alone, and nothing is released before the interval", async () => {
-    const doc = await live();
-    await taps(doc, 2);
-    clock += CONFIG.live.minIntervalSec * 1000 + 1;
-    let d = await reload(doc.id);
-    expect(d.live!.releases).toHaveLength(0); // 2 < b = 3
-    expect(d.live!.pool.lost).toBe(2);
-
-    await taps(d, 4);
-    d = (await loadSession(doc.id, store))!;
-    const early = { ...d, live: { ...d.live!, windowStartedAt: clock } };
-    expect(await advanceLive(store, early, clock + 1000)).toBe(false); // enough taps, not enough time
-
-    d = await reload(doc.id);
-    expect(d.live!.releases).toHaveLength(1);
-    expect(isReleased(d.live!.releases[0].lost)).toBe(true);
-    // A random part may stay, but at least b taps went out.
-    expect(6 - d.live!.pool.lost).toBeGreaterThanOrEqual(CONFIG.live.minTaps);
-  });
-
-  it("released batches always contain at least b taps (1000 trials)", async () => {
-    for (let i = 0; i < 300; i++) {
-      const pooled = 3 + (i % 9);
-      const keepMax = pooled - CONFIG.live.minTaps;
-      const { released } = splitPool({ lost: pooled, fast: 0 }, pooled - Math.floor(Math.random() * (keepMax + 1)));
-      expect(released.lost).toBeGreaterThanOrEqual(CONFIG.live.minTaps);
-    }
-  });
-
-  it("one tap per device per window (cooldown), reset after a release", async () => {
-    const doc = await live();
-    const tokens = await taps(doc, 5);
-    await tap(store, doc, tokenHash(tokens[0]), "fast");
-    let d = (await loadSession(doc.id, store))!;
-    expect(d.live!.pool).toEqual({ lost: 5, fast: 0 });
-    clock += CONFIG.live.minIntervalSec * 1000 + 1;
-    d = await reload(doc.id);
-    const before = d.live!.pool.lost + d.live!.pool.fast;
-    await tap(store, d, tokenHash(tokens[0]), "fast");
-    d = (await loadSession(doc.id, store))!;
-    expect(d.live!.pool.lost + d.live!.pool.fast).toBe(before + 1);
-  });
-
-  it("the number of releases is capped", async () => {
-    let d = await live();
-    for (let i = 0; i < CONFIG.live.maxReleases + 3; i++) {
-      if (!d.live!.exhausted) await taps(d, 8);
-      clock += CONFIG.live.minIntervalSec * 1000 + 1;
-      d = await reload(d.id);
-    }
-    expect(d.live!.releases).toHaveLength(CONFIG.live.maxReleases);
-    expect(d.live!.exhausted).toBe(true);
-    expect(d.budget.spent).toBeLessThanOrEqual(d.budget.cap);
-    expect(d.budget.spent).toBeCloseTo(CONFIG.epsilon.joined + CONFIG.live.maxReleases * CONFIG.epsilon.liveRelease);
-    const [t] = await join(d, 1);
-    await expect(tap(store, d, tokenHash(t), "lost")).rejects.toThrow(/finished/);
-    const view = await hostView(d, clock, store);
-    expect(view.live!.releasesLeft).toBe(0);
-    expect(JSON.stringify(view.live)).not.toContain("pool");
-  });
-
-  it("ending the session merges leftovers into one final batch, never a single tap", async () => {
-    let d = await live();
-    await taps(d, 2);
-    d = await hostAction(d.id, { action: "end" }, clock, store);
-    expect(d.live!.releases).toHaveLength(1);
-    expect(d.live!.ended).toBe(true);
-    expect(d.round.phase).toBe("ended");
-
-    let e = await live();
-    await taps(e, 1);
-    e = await hostAction(e.id, { action: "end" }, clock, store);
-    expect(e.live!.releases).toHaveLength(0);
-  });
-
-  it("randomized response: simulated accuracy matches §8.5", () => {
-    expect(rrTruthProbability(1)).toBeCloseTo(0.731, 3);
-    expect(rrStandardError(40, 1)).toBeCloseTo(0.17, 2);
-    expect(rrStandardError(100, 1)).toBeCloseTo(0.11, 2);
-    for (const n of [40, 100]) {
-      const truth = 0.5;
-      const trials = 3000;
-      let sq = 0;
-      let sum = 0;
-      for (let t = 0; t < trials; t++) {
-        let yes = 0;
-        // Each student is truly "lost" with probability `truth` (sampling + response noise, as in §8.5).
-        for (let i = 0; i < n; i++) if (randomizedResponse(Math.random() < truth, 1)) yes++;
-        const est = rrEstimate(yes, n, 1);
-        sum += est;
-        sq += (est - truth) ** 2;
-      }
-      expect(sum / trials).toBeCloseTo(truth, 1); // unbiased
-      const se = Math.sqrt(sq / trials);
-      expect(se / rrStandardError(n, 1)).toBeGreaterThan(0.9);
-      expect(se / rrStandardError(n, 1)).toBeLessThan(1.1);
-    }
-  });
-
-  it("with 100+ devices the server only ever stores randomized reports", async () => {
-    const doc = await live();
-    const tokens = await join(doc, 130);
-    clock += joinWindowEndMs(0) + 1;
-    let d = await reload(doc.id); // joined count released
-    clock += CONFIG.live.minIntervalSec * 1000;
-    // No taps in the first window, so force the window change the way a release would.
-    d.live!.pool = { lost: 3, fast: 0 };
-    await store.set(K.session(d.id), JSON.stringify(d), Math.floor(d.expiresAt / 1000));
-    d = await reload(doc.id);
-    expect(d.live!.ldp).toBe(true);
-    const sv = await studentView(d, tokenHash(tokens[0]), clock, store);
-    expect(sv.live!.ldpEpsilon).toBe(CONFIG.epsilon.ldpBit);
-    await expect(tap(store, d, tokenHash(tokens[0]), "lost")).rejects.toThrow(/private reports/);
-
-    // Phones randomize before sending: 40% are truly lost.
-    const eps = sv.live!.ldpEpsilon!;
-    for (let i = 0; i < tokens.length; i++) {
-      const bits = [randomizedResponse(i < 52, eps) ? 1 : 0, randomizedResponse(false, eps) ? 1 : 0];
-      await ldpReport(store, d, tokenHash(tokens[i]), d.live!.windowId, bits);
-    }
-    await ldpReport(store, d, tokenHash(tokens[0]), d.live!.windowId, [1, 1]); // second report ignored
-    const mid = (await loadSession(doc.id, store))!;
-    expect(mid.live!.reports.n).toBe(130);
-    expect(mid.live!.pool).toEqual({ lost: 0, fast: 0 });
-    clock += CONFIG.live.minIntervalSec * 1000 + 1;
-    d = await reload(doc.id);
-    const last = d.live!.releases.at(-1)!;
-    expect(last.ldp).toBe(true);
-    expect(isReleased(last.lost)).toBe(true);
-  });
-});
-
-// ================================================================ SP7
 
 describe("SP7: presentation rounds (F12)", () => {
   it("releaseAverage clamps and adds Laplace(4/ε) noise to the sum", () => {
