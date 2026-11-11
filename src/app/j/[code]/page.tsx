@@ -4,7 +4,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
-import { HomeLink, Starfield, ThemeRoot, TrustLine } from "@/components/ui";
+import { HomeLink, Starfield, ThemeRoot } from "@/components/ui";
+import { LogoMark } from "@/components/Logo";
 import { api } from "@/lib/client/api";
 import { botCheck } from "@/lib/client/pow";
 import { deviceTokenStore, joinCodeStore } from "@/lib/client/storage";
@@ -53,9 +54,7 @@ export default function JoinLanding({ params }: { params: Promise<{ code: string
     <ThemeRoot theme="night" className="relative">
       <Starfield />
       <main className="relative mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-6 text-center">
-        <div className="mx-auto">
-          <TrustLine />
-        </div>
+        <LogoMark size={120} animated className="mx-auto" />
         {state === "expired" ? (
           <>
             <h1 className="font-heading text-3xl font-bold" data-testid="expired">

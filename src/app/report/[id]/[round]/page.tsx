@@ -2,7 +2,8 @@
 
 /** F12: the presenter's own report, opened once from the one-time QR. Kept only in this page's memory. */
 import { use, useEffect, useRef, useState } from "react";
-import { NoiseNote, Starfield, TagChip, ThemeRoot, TrustLine } from "@/components/ui";
+import { NoiseNote, Starfield, TagChip, ThemeRoot } from "@/components/ui";
+import { Wordmark } from "@/components/Logo";
 import { api } from "@/lib/client/api";
 import type { PresenterReport } from "@/lib/session/model";
 
@@ -32,7 +33,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; r
     <ThemeRoot theme="night" className="relative">
       <Starfield />
       <main className="relative mx-auto max-w-md space-y-6 px-4 py-6">
-        <TrustLine />
+        <Wordmark size={32} />
         {state === "loading" && <p className="text-fg-muted">Opening your report…</p>}
         {state === "used" && (
           <section className="space-y-2" data-testid="report-used">

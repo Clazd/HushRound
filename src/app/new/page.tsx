@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ShieldCheck } from "lucide-react";
+import { Wordmark } from "@/components/Logo";
 import { PrimaryButton, ThemeRoot } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { botCheck } from "@/lib/client/pow";
@@ -106,12 +108,13 @@ export default function Setup() {
     <ThemeRoot theme="day">
       <main className="mx-auto max-w-2xl space-y-8 px-6 py-10">
         <header>
-          <p className="text-sm font-semibold uppercase tracking-wider text-fg-muted" data-testid="mode-name">
-            {mode === "timed" ? "Timed round" : mode === "live" ? "Live questions" : mode === "sealed" ? "End of term" : "Presentation rounds"}
-          </p>
-          <h1 className="font-heading text-3xl font-bold">
-            {mode === "live" ? "Set up live questions" : mode === "sealed" ? "Set up end-of-term feedback" : "Set up your round"}
+          <Link href="/" aria-label="HushRound home" className="inline-block rounded-[var(--radius-button)]">
+            <Wordmark size={30} />
+          </Link>
+          <h1 className="mt-10 font-heading text-4xl font-extrabold" data-testid="mode-name">
+            {mode === "timed" ? "After class" : mode === "live" ? "Live questions" : mode === "sealed" ? "End of term" : "Presentations"}
           </h1>
+          {mode === "timed" && <p className="mt-2 text-fg-muted">Students write for a few minutes. Every comment appears at the same moment.</p>}
           {mode === "sealed" && (
             <p className="mt-2 text-fg-muted">
               Students write and rate the course. It stays locked until grades are out. To open it earlier, you need your class rep.
@@ -163,7 +166,7 @@ export default function Setup() {
                 type="button"
                 onClick={() => setPrompt(p)}
                 aria-pressed={prompt === p}
-                className={`min-h-11 rounded-full border px-4 text-sm ${prompt === p ? "border-accent bg-accent text-on-accent" : "border-line-strong"}`}
+                className={`min-h-11 rounded-full border px-4 text-sm ${prompt === p ? "border-fg bg-fg text-bg" : "border-line-strong hover:border-fg"}`}
               >
                 {p}
               </button>
@@ -183,7 +186,7 @@ export default function Setup() {
 
         <fieldset className={mode === "live" || mode === "sealed" ? "hidden" : ""}>
           <legend className="mb-2 font-heading text-lg font-semibold">Timer</legend>
-          <div className="flex gap-2" role="radiogroup">
+          <div className="flex rounded-[var(--radius-button)] border border-line-strong p-1" role="radiogroup">
             {CONFIG.timerPresetsSec.map((s) => (
               <button
                 key={s}
@@ -191,7 +194,7 @@ export default function Setup() {
                 role="radio"
                 aria-checked={timerSec === s}
                 onClick={() => setTimerSec(s)}
-                className={`min-h-12 flex-1 rounded-full border font-semibold ${timerSec === s ? "border-accent bg-accent text-on-accent" : "border-line-strong"}`}
+                className={`min-h-11 flex-1 rounded-[7px] font-bold tabular ${timerSec === s ? "bg-fg text-bg" : "text-fg-muted hover:text-fg"}`}
               >
                 {s / 60} min
               </button>
@@ -214,7 +217,7 @@ export default function Setup() {
                 role="radio"
                 aria-checked={privacyLevel === value}
                 onClick={() => setPrivacyLevel(value)}
-                className={`min-h-12 rounded-[var(--radius-input)] border-2 p-3 text-left ${privacyLevel === value ? "border-accent bg-raised" : "border-line"}`}
+                className={`min-h-12 rounded-[var(--radius-input)] border-2 p-3 text-left ${privacyLevel === value ? "border-fg bg-surface" : "border-line hover:border-line-strong"}`}
               >
                 <span className="flex items-center gap-2 font-semibold">
                   <ShieldCheck aria-hidden className="size-4" /> {label}

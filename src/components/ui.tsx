@@ -8,7 +8,6 @@ import {
   CircleHelp,
   CloudFog,
   Lightbulb,
-  Lock,
   Scale,
   ThumbsDown,
   ThumbsUp,
@@ -16,21 +15,17 @@ import {
   type LucideIcon,
   Users,
   Check,
+  CloudLightning,
+  CloudSun,
   Moon,
+  Sun,
   House,
-  Shuffle,
-  Trash2,
-  UserX,
 } from "lucide-react";
 import Link from "next/link";
 import { type ButtonHTMLAttributes, type ReactNode, useEffect, useMemo, useState } from "react";
 import { qrSvgWithLogo } from "@/lib/qr";
 import type { Released } from "@/lib/privacy/release";
 import { type Tag, TAG_LABELS } from "@/lib/rewrite/types";
-
-export const TRUST_LINE = "No names · Mixed with everyone · Deleted tonight";
-/** Sealed sessions keep data longer (§9), so they get their own, accurate line. */
-export const SEALED_TRUST_LINE = "No names · Locked until grades are out";
 
 // ---------------------------------------------------------------- theme
 
@@ -53,7 +48,7 @@ export function PrimaryButton({ className = "", size = "md", full, children, ...
   return (
     <button
       {...rest}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-accent px-6 font-heading font-semibold text-on-accent transition-colors duration-150 hover:bg-accent-pressed active:bg-accent-pressed disabled:cursor-not-allowed disabled:opacity-60 ${
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-button)] bg-accent px-6 font-heading font-bold text-on-accent transition-colors duration-150 hover:bg-accent-pressed active:bg-accent-pressed disabled:cursor-not-allowed disabled:opacity-60 ${
         size === "lg" ? "min-h-14 px-8 text-lg" : "text-base"
       } ${full ? "w-full" : ""} ${className}`}
     >
@@ -66,7 +61,7 @@ export function SecondaryButton({ className = "", size = "md", full, children, .
   return (
     <button
       {...rest}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-line-strong bg-transparent px-6 font-heading font-semibold text-fg transition-colors duration-150 hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60 ${
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-button)] border border-line-strong bg-transparent px-6 font-heading font-bold text-fg transition-colors duration-150 hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60 ${
         size === "lg" ? "min-h-14 px-8 text-lg" : "text-base"
       } ${full ? "w-full" : ""} ${className}`}
     >
@@ -80,42 +75,11 @@ export function HomeLink({ className = "" }: { className?: string }) {
   return (
     <Link
       href="/"
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-line-strong px-6 font-heading font-semibold text-fg transition-colors hover:bg-raised ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-button)] border border-line-strong px-6 font-heading font-bold text-fg transition-colors hover:bg-raised ${className}`}
       data-testid="back-home"
     >
       <House aria-hidden className="size-4" /> Back to home
     </Link>
-  );
-}
-
-// ---------------------------------------------------------------- trust line
-
-const TRUST_ICONS: [RegExp, LucideIcon][] = [
-  [/name/i, UserX],
-  [/mixed/i, Shuffle],
-  [/deleted/i, Trash2],
-  [/locked|sealed/i, Lock],
-];
-
-/** The three promises, each with its own icon (no box around them, so it never looks like an empty field). */
-export function TrustLine({ large = false, text = TRUST_LINE }: { large?: boolean; text?: string }) {
-  const items = text.split(" · ");
-  return (
-    <ul
-      className={`flex flex-wrap items-center gap-x-5 gap-y-1 text-fg-muted ${large ? "text-2xl" : "text-sm"}`}
-      aria-label="Your privacy"
-      data-testid="trust-line"
-    >
-      {items.map((item) => {
-        const Icon = TRUST_ICONS.find(([re]) => re.test(item))?.[1] ?? Lock;
-        return (
-          <li key={item} className="inline-flex items-center gap-1.5">
-            <Icon aria-hidden className={`shrink-0 text-accent-text ${large ? "size-6" : "size-4"}`} />
-            <span>{item}</span>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
@@ -295,7 +259,7 @@ export function TagChip({ tag, count, large = false }: { tag: Tag; count?: Relea
       <span aria-hidden className={`rounded-full ${large ? "size-3" : "size-2"}`} style={{ background: TAG_COLOR[tag] }} />
       <Icon aria-hidden className={large ? "size-6" : "size-4"} />
       <span>{TAG_LABELS[tag]}</span>
-      {count && <span className="tabular">· {count.display}</span>}
+      {count && <span className="tabular border-l border-line pl-2 text-fg">{count.display}</span>}
     </span>
   );
 }
@@ -444,7 +408,12 @@ export function WeatherBackdrop({ weather }: { weather: WeatherName }) {
   );
 }
 
-const WEATHER_ICON: Record<WeatherName, string> = { clear: "☀️", cloudy: "⛅", stormy: "⛈️" };
+const WEATHER_ICON: Record<WeatherName, LucideIcon> = { clear: Sun, cloudy: CloudSun, stormy: CloudLightning };
+
+function WeatherIcon({ weather, large }: { weather: WeatherName; large: boolean }) {
+  const Icon = WEATHER_ICON[weather];
+  return <Icon aria-hidden strokeWidth={1.75} className={`shrink-0 ${large ? "size-20" : "size-10"}`} />;
+}
 
 export function WeatherHero({ weather, headline, large = false }: { weather: WeatherName; headline: string; large?: boolean }) {
   return (
@@ -455,11 +424,9 @@ export function WeatherHero({ weather, headline, large = false }: { weather: Wea
     >
       <WeatherBackdrop weather={weather} />
       <div className="relative flex items-center gap-4">
-        <span aria-hidden className={large ? "text-7xl" : "text-4xl"}>
-          {WEATHER_ICON[weather]}
-        </span>
+        <WeatherIcon weather={weather} large={large} />
         <div>
-          <p className={`font-semibold uppercase tracking-wider opacity-80 ${large ? "text-2xl" : "text-xs"}`}>Classroom weather</p>
+          <p className={`font-medium opacity-80 ${large ? "text-2xl" : "text-sm"}`}>The class mood</p>
           <h2 className={`font-heading font-bold ${large ? "text-[64px] leading-tight" : "text-2xl"}`}>{headline}</h2>
         </div>
       </div>

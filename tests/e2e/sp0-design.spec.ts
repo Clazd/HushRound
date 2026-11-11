@@ -12,7 +12,6 @@ test("styleguide renders every component in Night and Day", async ({ page, conte
   expect(await night.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(11, 20, 48)");
   expect(await day.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(247, 248, 252)");
   for (const panel of [night, day]) {
-    await expect(panel.getByTestId("trust-line")).toBeVisible();
     await expect(panel.getByTestId("im-done")).toBeVisible();
     await expect(panel.getByTestId("qr").locator("svg")).toBeVisible();
     await expect(panel.getByTestId("weather-hero")).toHaveCount(3);
@@ -23,9 +22,9 @@ test("styleguide renders every component in Night and Day", async ({ page, conte
     }
   }
   // Self-hosted fonts actually load.
-  await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.fonts.check("700 20px 'Plus Jakarta Sans'"))).toBe(true);
-  expect(await page.evaluate(() => document.fonts.check("400 16px 'Inter'"))).toBe(true);
+  await page.evaluate(() => Promise.all(["800 20px 'Atkinson Hyperlegible Next'", "400 16px 'Atkinson Hyperlegible Next'"].map((f) => document.fonts.load(f))));
+  expect(await page.evaluate(() => document.fonts.check("800 20px 'Atkinson Hyperlegible Next'"))).toBe(true);
+  expect(await page.evaluate(() => document.fonts.check("400 16px 'Atkinson Hyperlegible Next'"))).toBe(true);
   expect(thirdParty(urls, baseURL!)).toEqual([]);
 });
 

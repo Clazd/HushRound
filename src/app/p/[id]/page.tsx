@@ -21,10 +21,10 @@ import {
   TagChip,
   ThemeRoot,
   TimerRing,
-  TrustLine,
   WeatherHero,
   formatClock,
 } from "@/components/ui";
+import { Wordmark } from "@/components/Logo";
 import { BreakdownCard, ClassVoiceSection, PresenterHandOff } from "@/components/host";
 import { SealedBoard } from "@/components/sealed";
 import { GateBoard } from "@/components/gate";
@@ -157,7 +157,7 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
       <ThemeRoot theme="day">
         <main className="mx-auto max-w-[1600px] space-y-8 px-10 py-8" data-testid="results">
           <div className="flex items-center justify-between gap-4">
-            <TrustLine large />
+            <Wordmark size={48} />
             {corner}
           </div>
           {b.aggregates.mood && <WeatherHero weather={b.aggregates.weather} headline={b.aggregates.headline} large />}
@@ -248,7 +248,7 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
       <ThemeRoot theme="day">
         <main className="space-y-8 px-10 py-8">
           <div className="flex items-center justify-between">
-            <TrustLine large />
+            <Wordmark size={48} />
             {corner}
           </div>
           <BelowKNotice k={view.settings.k} large>
@@ -291,7 +291,6 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
             <JoinedCounter joined={view.joined} large />
           </div>
           <div className="space-y-3">
-            <TrustLine large />
             {offline && <p className="text-xl text-fg-muted">Offline. Retrying…</p>}
             {error && <p role="alert" className="text-xl text-tag-concern">{error}</p>}
           </div>
@@ -316,7 +315,7 @@ function HostCornerMenu(props: {
 }) {
   // Always-visible controls: an icon and a short word each, instead of a hidden list.
   const btn =
-    "inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-base font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50";
+    "inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-button)] border border-line bg-surface px-4 text-base font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50";
   return (
     <nav className="flex flex-wrap items-center justify-end gap-2" aria-label="Host controls" data-testid="host-toolbar">
       {props.canPause && (

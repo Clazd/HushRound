@@ -7,7 +7,7 @@
  */
 import { useState } from "react";
 import { Check, Megaphone, MessageCircleQuestion, ThumbsDown, ThumbsUp, X } from "lucide-react";
-import { CommentBox, FlagBanner, formatClock, HomeLink, JoinedCounter, PrimaryButton, PrivacyCheckCard, QRPanel, SecondaryButton, TrustLine } from "@/components/ui";
+import { CommentBox, FlagBanner, formatClock, HomeLink, JoinedCounter, PrimaryButton, PrivacyCheckCard, QRPanel, SecondaryButton } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import type { HostView, RewriteResponse, StudentView } from "@/lib/client/types";
 import { CONFIG } from "@/lib/config";
@@ -23,7 +23,7 @@ function VoteButtons({ value, onVote, skip = true }: { value: Vote | undefined; 
       type="button"
       aria-pressed={value === v}
       onClick={() => onVote(v)}
-      className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border px-3 font-semibold ${
+      className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[var(--radius-button)] border px-3 font-semibold ${
         value === v ? "border-accent bg-accent text-on-accent" : "border-line-strong"
       }`}
       data-testid={`vote-${v}`}
@@ -233,7 +233,6 @@ export function GateBoard({ view, joinUrl, corner }: { view: HostView; joinUrl: 
         </div>
         <div className="flex flex-wrap items-center gap-8">
           <JoinedCounter joined={view.joined} large />
-          <TrustLine large />
         </div>
       </section>
     </main>

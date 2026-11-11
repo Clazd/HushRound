@@ -21,7 +21,6 @@ import {
   HomeLink,
   ImDoneButton,
   JoinedCounter,
-  SEALED_TRUST_LINE,
   PrimaryButton,
   PrivacyCheckCard,
   SecondaryButton,
@@ -29,9 +28,9 @@ import {
   TagChip,
   ThemeRoot,
   TimerRing,
-  TrustLine,
   formatClock,
 } from "@/components/ui";
+import { Wordmark } from "@/components/Logo";
 import { api } from "@/lib/client/api";
 import { usePoll, useReducedMotionPref, useServerNow } from "@/lib/client/hooks";
 import { deviceTokenStore } from "@/lib/client/storage";
@@ -261,9 +260,10 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
 
   const header = (
     <div className="flex flex-col items-start gap-2">
-      <TrustLine text={view.sealed ? SEALED_TRUST_LINE : undefined} />
+      <Wordmark size={30} />
       <p className="flex items-center gap-2 text-sm text-fg-muted" data-testid="youre-in">
-        You&apos;re in · <JoinedCounter joined={view.joined} />
+        <span className="font-medium text-fg">You&apos;re in</span>
+        <JoinedCounter joined={view.joined} />
       </p>
       {offline && (
         <p className="flex items-center gap-2 text-sm text-accent-text" role="status">

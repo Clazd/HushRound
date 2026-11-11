@@ -62,8 +62,8 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
     <ThemeRoot theme="day">
       <main className="mx-auto max-w-lg space-y-6 px-6 py-8">
         <header>
-          <p className="text-sm font-semibold uppercase tracking-wider text-fg-muted">Host menu</p>
-          <h1 className="font-heading text-2xl font-bold">Keep this off the projector</h1>
+          <h1 className="font-heading text-3xl font-extrabold">Host menu</h1>
+          <p className="mt-1 font-medium">Keep this off the projector.</p>
           <p className="text-fg-muted">Anyone with the host key controls this session.</p>
         </header>
 
@@ -83,7 +83,7 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
             <section className="space-y-2 rounded-[var(--radius-card)] bg-surface p-5 elevated">
               <h2 className="font-heading text-lg font-semibold">Session</h2>
               <p>
-                Round {view.round.n} · {view.round.phase === "writing" ? (view.round.paused ? "paused" : "writing") : view.round.phase.replace("_", " ")}
+                Round {view.round.n}: {view.round.phase === "writing" ? (view.round.paused ? "paused" : "writing") : view.round.phase.replace("_", " ")}
               </p>
               <JoinedCounter joined={view.joined} />
               {view.budget.remaining < 0.5 && (
@@ -162,7 +162,7 @@ function ReportQr({ id, report }: { id: string; report: HostView["reports"][numb
     <li className="rounded-lg border border-line p-3" data-testid="report-item">
       <p className="font-medium">
         Round {report.round}
-        {report.label ? ` · ${report.label}` : ""}
+        {report.label ? `: ${report.label}` : ""}
       </p>
       {report.claimed || !url ? (
         <p className="text-sm text-fg-muted">{report.claimed ? "Opened by the presenter." : "Not available."}</p>

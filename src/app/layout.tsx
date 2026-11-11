@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from "next";
 // Self-hosted fonts (§10.4): bundled with the app, no Google Fonts request.
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/500.css";
-import "@fontsource/plus-jakarta-sans/600.css";
-import "@fontsource/plus-jakarta-sans/700.css";
+import "@fontsource/atkinson-hyperlegible-next/400.css";
+import "@fontsource/atkinson-hyperlegible-next/500.css";
+import "@fontsource/atkinson-hyperlegible-next/700.css";
+import "@fontsource/atkinson-hyperlegible-next/800.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "HushRound — Say it straight. Stay unseen.",
+  title: "HushRound",
   description: "Anonymous, account-free classroom feedback.",
   referrer: "no-referrer",
   robots: { index: false, follow: false },

@@ -3,7 +3,8 @@
 /** Projector pieces: Class Voice results, safe breakdown, presenter hand-off. */
 import { useState } from "react";
 import { SkipForward, Users } from "lucide-react";
-import { ClassVoiceCard, PrimaryButton, TrustLine, formatClock } from "@/components/ui";
+import { ClassVoiceCard, PrimaryButton, formatClock } from "@/components/ui";
+import { Wordmark } from "@/components/Logo";
 import type { HostView } from "@/lib/client/types";
 import { CONFIG } from "@/lib/config";
 
@@ -69,7 +70,13 @@ export function BreakdownCard({ breakdown }: { breakdown: NonNullable<Batch["bre
                   <span key={k} style={{ width: `${g.shares[k]}%`, background: color }} />
                 ))}
               </div>
-              <p className="text-lg text-fg-muted tabular">{bar.map(([k, , l]) => `${l} ~${g.shares[k]}%`).join(" · ")}</p>
+              <p className="flex flex-wrap gap-x-6 text-lg text-fg-muted tabular">
+                {bar.map(([k, , l]) => (
+                  <span key={k}>
+                    {l} ~{g.shares[k]}%
+                  </span>
+                ))}
+              </p>
             </li>
           ))}
         </ul>
@@ -93,7 +100,7 @@ export function PresenterHandOff({ view, busy, onNext, corner }: { view: HostVie
   return (
     <main className="space-y-10 px-10 py-8" data-testid="presenter-done">
       <div className="flex items-center justify-between">
-        <TrustLine large />
+        <Wordmark size={48} />
         {corner}
       </div>
       <section className="mx-auto max-w-4xl space-y-6 rounded-[var(--radius-card)] bg-surface p-12 text-center elevated">

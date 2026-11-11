@@ -19,7 +19,6 @@ import {
   Starfield,
   TagChip,
   TimerRing,
-  TrustLine,
   WeatherHero,
 } from "@/components/ui";
 import { DAY, NIGHT } from "@/design/tokens";
@@ -39,7 +38,7 @@ export default function Styleguide() {
         <button
           type="button"
           onClick={() => setReveal(true)}
-          className="mt-4 min-h-12 rounded-full bg-[#F5B544] px-6 font-semibold text-[#0B1430]"
+          className="mt-4 min-h-12 rounded-[10px] bg-[#F5B544] px-6 font-semibold text-[#0B1430]"
           data-testid="play-reveal"
         >
           Play reveal (H4)
@@ -97,8 +96,7 @@ function ThemePanel({ theme }: { theme: "night" | "day" }) {
           <ImDoneButton onClick={() => undefined} />
         </Group>
 
-        <Group title="Trust line · joined counter">
-          <TrustLine />
+        <Group title="Joined counter">
           <div className="flex flex-wrap gap-6">
             <JoinedCounter joined={joined} />
             <JoinedCounter joined={few} />

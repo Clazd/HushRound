@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { PrimaryButton, Starfield, ThemeRoot, TrustLine } from "@/components/ui";
+import { PrimaryButton, Starfield, ThemeRoot } from "@/components/ui";
+import { Wordmark } from "@/components/Logo";
 import { CONFIG } from "@/lib/config";
 
 /** Manual entry of the code shown under the QR. */
@@ -14,7 +15,7 @@ export default function JoinByCode() {
     <ThemeRoot theme="night" className="relative">
       <Starfield />
       <main className="relative mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-6">
-        <TrustLine />
+        <Wordmark size={40} animated />
         <h1 className="font-heading text-3xl font-bold">Join a round</h1>
         <form
           className="space-y-4"

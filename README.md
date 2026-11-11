@@ -98,7 +98,8 @@ High privacy halves every value, including the cap. In practice: two full "After
 ### Everyday words on screen
 
 - **No technical privacy words on screen** (ε, noise, budget, k, shares, encryption). The screens say what happens: "Numbers are approximate, to protect privacy", "Two keys open it". The technical detail lives here and in the plan.
-- **The trust line** shows three separate promises, each with its own icon: No names · Mixed with everyone · Deleted tonight.
+- **One typeface, Atkinson Hyperlegible Next** (made by the Braille Institute for low-vision readers), so the projector stays readable from the back row. Its slashed zero keeps 0 and O apart in join codes.
+- **No generic template look:** no drop shadows, no pill-shaped buttons, no ALL-CAPS labels, no emoji. The home page lists the modes in the order they happen across a course; the logo's wave moves on the home and join screens (and stops for reduced motion).
 - **Visible host controls** on the projector: Pause, End round, Host menu, Close, Home. "Back to home" on every end screen.
 - **Results say only what the data supports:** no weather headline without enough comments for a class mood, chips only for comment types with a real number, and a clear note when a small class has no shared point.
 - **Join codes** change every 30 s but keep working for 2 minutes after leaving the screen, and a phone that already joined returns to the same session even from an older code.

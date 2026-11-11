@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check, Copy, Download, Eye, KeyRound, Lock, LockOpen } from "lucide-react";
 import QRCode from "qrcode";
-import { JoinedCounter, NoiseNote, PrimaryButton, QRPanel, SEALED_TRUST_LINE, SecondaryButton, TagChip, TrustLine } from "@/components/ui";
+import { JoinedCounter, NoiseNote, PrimaryButton, QRPanel, SecondaryButton, TagChip } from "@/components/ui";
+import { Wordmark } from "@/components/Logo";
 import type { OpenedSealed } from "@/lib/client/sealed";
 import { hostShareStore, pendingRepShareStore } from "@/lib/client/storage";
 import type { HostView } from "@/lib/client/types";
@@ -25,7 +26,7 @@ export function SealedBoard({ view, joinUrl, corner }: { view: HostView; joinUrl
     return (
       <main className="space-y-10 px-10 py-8" data-testid="sealed-closed">
         <div className="flex items-center justify-between">
-          <TrustLine large text={SEALED_TRUST_LINE} />
+          <Wordmark size={48} />
           {corner}
         </div>
         <section className="mx-auto max-w-4xl space-y-6 rounded-[var(--radius-card)] bg-surface p-12 text-center elevated">
@@ -36,7 +37,7 @@ export function SealedBoard({ view, joinUrl, corner }: { view: HostView; joinUrl
           </p>
           <Link
             href={`/sealed/${view.sessionId}`}
-            className="inline-flex min-h-14 items-center gap-2 rounded-full bg-accent px-8 font-heading text-lg font-semibold text-on-accent"
+            className="inline-flex min-h-14 items-center gap-2 rounded-[var(--radius-button)] bg-accent px-8 font-heading text-lg font-bold text-on-accent"
             data-testid="open-results-link"
           >
             <LockOpen aria-hidden className="size-5" /> Open results (on your own device)
@@ -61,7 +62,6 @@ export function SealedBoard({ view, joinUrl, corner }: { view: HostView; joinUrl
         <div className="flex flex-wrap items-center gap-10">
           <JoinedCounter joined={view.joined} large />
         </div>
-        <TrustLine large text={SEALED_TRUST_LINE} />
       </section>
     </main>
   );
@@ -116,7 +116,7 @@ export function SealedShares({ view }: { view: HostView }) {
       </p>
 
       <div className="space-y-2 rounded-lg border border-line p-3">
-        <p className="font-medium">1 · Your class rep&apos;s key</p>
+        <p className="flex items-center gap-2 font-medium"><span aria-hidden className="grid size-6 place-items-center rounded-full bg-fg text-xs font-bold text-bg">1</span> Your class rep&apos;s key</p>
         {repShare && repUrl ? (
           repQr ? (
             <>
@@ -156,7 +156,7 @@ export function SealedShares({ view }: { view: HostView }) {
       </div>
 
       <div className="space-y-2 rounded-lg border border-line p-3">
-        <p className="font-medium">2 · Your key</p>
+        <p className="flex items-center gap-2 font-medium"><span aria-hidden className="grid size-6 place-items-center rounded-full bg-fg text-xs font-bold text-bg">2</span> Your key</p>
         {hostShare ? (
           <>
             <p className="text-sm text-fg-muted">Saved in this browser. Download a backup.</p>
