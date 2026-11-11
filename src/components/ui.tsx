@@ -18,8 +18,8 @@ import {
   Check,
   Moon,
 } from "lucide-react";
-import { type ButtonHTMLAttributes, type ReactNode, useEffect, useState } from "react";
-import QRCode from "qrcode";
+import { type ButtonHTMLAttributes, type ReactNode, useEffect, useMemo, useState } from "react";
+import { qrSvgWithLogo } from "@/lib/qr";
 import type { Released } from "@/lib/privacy/release";
 import { type Tag, TAG_LABELS } from "@/lib/rewrite/types";
 
@@ -169,34 +169,24 @@ export function TimerRing({
 
 // ---------------------------------------------------------------- QR panel
 
-/** QR code generated in the browser (no third-party service), with the text code under it. */
+/** QR code generated in the browser (no third-party service), with the mark in its centre and the text code under it. */
 export function QRPanel({ url, code }: { url: string; code: string }) {
-  const [svg, setSvg] = useState<string>("");
-  useEffect(() => {
-    let alive = true;
-    // Level H (about 30% of the code can be covered) leaves room for the logo in the middle.
-    QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "H", color: { dark: "#0B1430", light: "#FFFFFF" } })
-      .then((s) => alive && setSvg(s))
-      .catch(() => alive && setSvg(""));
-    return () => {
-      alive = false;
-    };
+  const svg = useMemo(() => {
+    try {
+      return qrSvgWithLogo(url);
+    } catch {
+      return "";
+    }
   }, [url]);
   return (
     <figure className="flex h-full flex-col items-center justify-center gap-6 rounded-[var(--radius-card)] bg-surface p-8 elevated" data-testid="qr-panel">
       <div
-        className="relative aspect-square h-[min(56vh,100%)] max-h-[56vh] min-h-[45vh] rounded-xl bg-white p-3"
+        className="aspect-square h-[min(56vh,100%)] max-h-[56vh] min-h-[45vh] rounded-xl bg-white p-3 [&>svg]:h-full [&>svg]:w-full"
         role="img"
         aria-label={`QR code to join. Or go to ${url.replace(/^https?:\/\//, "").replace(/\/j\/.*/, "/join")} and enter code ${code}.`}
         data-testid="qr"
-      >
-        <div className="h-full w-full [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
-        {svg && (
-          // The mark covers about 18% of the width, well inside what level H can recover.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src="/logo-mark.svg" alt="" aria-hidden className="absolute left-1/2 top-1/2 w-[18%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white p-[1.5%]" />
-        )}
-      </div>
+        dangerouslySetInnerHTML={{ __html: svg }}
+      />
       <figcaption className="text-center">
         <span className="block text-2xl text-fg-muted">Scan, or enter this code</span>
         <span className="font-heading text-6xl font-bold tracking-[0.2em] tabular" data-testid="join-code">
