@@ -156,7 +156,7 @@ What this means in practice:
 - **Only comment types with a real (noisy) number get a chip**; the rest are summed up as "too few to count", instead of a row of "few" chips.
 - **Small classes with no shared point** get a clear explanation and what to change next time, instead of an empty page.
 - **Presenter rating averages need at least 10 raters** (`HUSHROUND_MIN_RATERS`); below that the noise swamps the average, so none is shown and no ε is spent. Comments still go through.
-- **The home page no longer links the benchmark** (`/lab` is a tool for the report, still reachable directly); "Compare two sections" is a single plain line.
+- **The home page no longer links the benchmark or Section compare.** Both are demos for the report: `/lab` and `/compare` still work when opened directly. Section compare is the project's only use of private set intersection (Topic 07), so it stays in the code and tests.
 - **The host menu shows the privacy budget as a percentage.**
 
 ### Plain language, fewer choices (owner's request)

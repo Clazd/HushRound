@@ -62,13 +62,6 @@ export default function Home() {
           </ul>
         </section>
 
-        <p className="text-fg-muted">
-          Teaching the same course as a colleague?{" "}
-          <Link href="/compare" className="font-medium text-accent-text underline" data-testid="link-compare">
-            Compare two sections
-          </Link>{" "}
-          to see which topics both classes struggled with, and nothing else.
-        </p>
 
         <footer className="text-sm text-fg-muted">
           Student with a code?{" "}

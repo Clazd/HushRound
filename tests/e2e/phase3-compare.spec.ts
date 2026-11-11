@@ -12,8 +12,8 @@ test("SP13: two professors learn only the topics both sections struggled with", 
   watch(context);
 
   // Professor 1 creates the comparison.
-  await page.goto("/");
-  await page.getByTestId("link-compare").click();
+  // Not linked from the home page (a demo for the report), but still there.
+  await page.goto("/compare");
   await page.getByRole("button", { name: "Use Slide 1 – Slide 30" }).click();
   for (const t of ["Slide 3", "Slide 14", "Slide 22"]) await page.getByTestId("topic-picker").getByRole("button", { name: t, exact: true }).click();
   await page.getByTestId("create-compare").click();
