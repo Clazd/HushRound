@@ -23,6 +23,7 @@ import { type PoolItem, type Tag, TAGS } from "../rewrite/types";
 import { getStore, LockBusy, type Store, withLock } from "../store";
 import { cluster } from "../voice";
 import { advanceLive, endLive, type HostLiveView, hostLiveView, newLiveState, type StudentLiveView, studentLiveView } from "./live";
+import { advanceGate, endGate, gateDue, type HostGateView, hostGateView, newGateState, type StudentGateView, studentGateView } from "./gate";
 import {
   acceptSealed,
   markOpened,
@@ -81,6 +82,7 @@ export interface SettingsInput {
   label?: unknown;
   liveTally?: unknown;
   alertPercent?: unknown;
+  gate?: unknown;
 }
 
 const clampInt = (v: unknown, lo: number, hi: number, fallback: number) => {
@@ -100,7 +102,8 @@ export function normaliseContext(input: unknown): SessionSettings["context"] {
 
 export function normaliseSettings(input: SettingsInput): SessionSettings {
   const mode: Mode = input.mode === "live" || input.mode === "presentations" || input.mode === "sealed" ? input.mode : "timed";
-  const liveTally: LiveTally = mode === "live" && (input.liveTally === "two-server" || input.liveTally === "alert") ? input.liveTally : "single";
+  const gate = mode === "live" && input.gate === true;
+  const liveTally: LiveTally = mode === "live" && !gate && (input.liveTally === "two-server" || input.liveTally === "alert") ? input.liveTally : "single";
   const sizeRaw = Number(input.expectedClassSize);
   return {
     mode,
@@ -115,6 +118,7 @@ export function normaliseSettings(input: SettingsInput): SessionSettings {
     context: mode === "timed" ? normaliseContext(input.context) : null,
     liveTally,
     alertPercent: clampInt(input.alertPercent, 5, 95, CONFIG.twoServer.defaultAlertPercent),
+    gate,
   };
 }
 
@@ -216,7 +220,8 @@ export async function createSession(
     round,
     budget,
     joined: { closed: 0, noisyIncrements: [] },
-    live: settings.mode === "live" ? newLiveState(now, settings.liveTally === "single" ? null : (extras.serverBKey ?? null)) : null,
+    live: settings.mode === "live" && !settings.gate ? newLiveState(now, settings.liveTally === "single" ? null : (extras.serverBKey ?? null)) : null,
+    gate: settings.gate ? newGateState(now) : null,
     sealed: sealedSetup ? { ...sealedSetup.state, signPub: signPubFromSeed(sealedSignSeed(id)) } : null,
   };
   await store.set(K.session(id), JSON.stringify(doc), expSec(doc), { nx: true });
@@ -483,6 +488,7 @@ function due(doc: SessionDoc, now: number): boolean {
   const r = doc.round;
   if (doc.joined.closed < CONFIG.joinedWindows.count && doc.createdAt + joinWindowEndMs(doc.joined.closed) <= now) return true;
   if (doc.sealed) return sealedDue(doc, now);
+  if (doc.gate) return gateDue(doc, now);
   if (r.phase === "writing" && r.pausedRemainingMs === null && now >= r.writingEndsAt) return true;
   if (r.phase === "closing" && now >= r.closingEndsAt) return true;
   if (r.phase === "released" && r.cosignEndsAt !== null && !r.cosignReleased && now >= r.cosignEndsAt) return true;
@@ -502,6 +508,7 @@ export async function advance(store: Store, doc: SessionDoc, now: number): Promi
     }
     return changed;
   }
+  if (doc.gate) return (await advanceGate(store, doc, now)) || changed;
   if (r.phase === "writing" && r.pausedRemainingMs === null && now >= r.writingEndsAt) {
     r.phase = "closing";
     r.closingEndsAt = r.writingEndsAt + CONFIG.closingGraceSec * 1000;
@@ -559,6 +566,12 @@ export async function hostAction(id: string, act: HostAction, now = Date.now(), 
       if (doc.sealed) {
         if (act.action !== "end" || !doc.sealed.collecting) throw new SessionError("Nothing to do", 409);
         stopSealed(doc, now);
+        await saveSession(store, doc);
+        return doc;
+      }
+      if (doc.gate) {
+        if (act.action !== "end" || doc.gate.ended) throw new SessionError("Nothing to do", 409);
+        await endGate(store, doc);
         await saveSession(store, doc);
         return doc;
       }
@@ -810,6 +823,8 @@ export interface StudentView {
   live: StudentLiveView | null;
   /** Sealed mode: the rule students see, plus the public keys their phone encrypts to. */
   sealed: (SealedPublicView & { commentPub: string; paillier: { n: string; g: string } }) | null;
+  /** F21 Class Gate: the vote list (the same for every phone). */
+  gate: StudentGateView | null;
 }
 
 export async function studentView(doc: SessionDoc, tokenH: string, now = Date.now(), store: Store = getStore()): Promise<StudentView> {
@@ -840,6 +855,7 @@ export async function studentView(doc: SessionDoc, tokenH: string, now = Date.no
     sealed: doc.sealed
       ? { ...sealedPublicView(doc, now), commentPub: doc.sealed.commentPub, paillier: doc.sealed.paillier }
       : null,
+    gate: doc.gate ? await studentGateView(store, doc, tokenH) : null,
   };
 }
 
@@ -860,6 +876,8 @@ export interface HostView {
   expiresAt: number;
   warnings: string[];
   sealed: SealedPublicView | null;
+  /** F21: approved questions only. */
+  gate: HostGateView | null;
 }
 
 export async function hostView(
@@ -912,5 +930,6 @@ export async function hostView(
     expiresAt: doc.expiresAt,
     warnings,
     sealed: doc.sealed ? sealedPublicView(doc, now) : null,
+    gate: doc.gate ? hostGateView(doc) : null,
   };
 }

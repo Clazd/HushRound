@@ -90,6 +90,16 @@ export class MemoryStore implements Store {
     if (e) e.exp = expireAt;
   }
 
+  async hgetall(key: string) {
+    const e = this.live(key);
+    return e && e.kind === "hash" ? Object.fromEntries(e.value) : {};
+  }
+
+  async hdel(key: string, ...fields: string[]) {
+    const e = this.live(key);
+    if (e && e.kind === "hash") for (const f of fields) e.value.delete(f);
+  }
+
   async ttl(key: string) {
     const e = this.live(key);
     if (!e) return -2;

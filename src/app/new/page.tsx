@@ -31,6 +31,7 @@ export default function Setup() {
   const [liveTally, setLiveTally] = useState<"single" | "two-server" | "alert">("single");
   const [alertPercent, setAlertPercent] = useState<number>(CONFIG.twoServer.defaultAlertPercent);
   const [stage, setStage] = useState<string | null>(null);
+  const [gate, setGate] = useState(false);
   const [label, setLabel] = useState("");
   const [always, setAlways] = useState(false);
   const [ctxQuestion, setCtxQuestion] = useState("");
@@ -38,6 +39,10 @@ export default function Setup() {
   useEffect(() => {
     const m = new URLSearchParams(window.location.search).get("mode");
     if (m === "live" || m === "presentations") setMode(m);
+    if (m === "gate") {
+      setMode("live");
+      setGate(true);
+    }
     if (m === "sealed") {
       setMode(m);
       setPrompt(SEALED_PRESETS[0]);
@@ -88,6 +93,7 @@ export default function Setup() {
           context: ctxQuestion.trim() && ctxList.length >= 2 ? { question: ctxQuestion, options: ctxList } : null,
           liveTally,
           alertPercent,
+          gate: mode === "live" && gate,
         },
       },
     });
@@ -138,6 +144,33 @@ export default function Setup() {
               data-testid="presenter-label"
             />
           </label>
+        )}
+
+        {mode === "live" && (
+          <fieldset>
+            <legend className="mb-2 font-heading text-lg font-semibold">What students can do</legend>
+            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
+              {(
+                [
+                  [false, "Tap signals", "Two buttons: “I'm lost” and “Too fast”. You see noisy counts."],
+                  [true, "Class Gate: ask and vote", "Students ask questions and vote. Only what the class approves reaches your screen."],
+                ] as const
+              ).map(([value, title, text]) => (
+                <button
+                  key={title}
+                  type="button"
+                  role="radio"
+                  aria-checked={gate === value}
+                  onClick={() => setGate(value)}
+                  className={`rounded-[var(--radius-input)] border-2 p-3 text-left ${gate === value ? "border-accent bg-raised" : "border-line"}`}
+                  data-testid={value ? "live-gate" : "live-taps"}
+                >
+                  <span className="block font-semibold">{title}</span>
+                  <span className="block text-sm text-fg-muted">{text}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
         )}
 
         {mode === "sealed" && (
@@ -234,7 +267,7 @@ export default function Setup() {
             <ChevronDown aria-hidden className="size-4" /> More options
           </summary>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {mode === "live" && (
+            {mode === "live" && !gate && (
               <fieldset className="sm:col-span-2">
                 <legend className="font-medium">How taps are counted (Privacy Lab)</legend>
                 <div className="mt-2 grid gap-2" role="radiogroup">
@@ -275,7 +308,7 @@ export default function Setup() {
                 )}
               </fieldset>
             )}
-            <label className={mode === "live" ? "hidden" : "block"}>
+            <label className={mode === "live" && !gate ? "hidden" : "block"}>
               <span className="block font-medium">Minimum responses to reveal (k)</span>
               <span className="block text-sm text-fg-muted">Results stay hidden below this. Never below {CONFIG.minK}.</span>
               <input

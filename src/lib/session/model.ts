@@ -29,6 +29,8 @@ export interface SessionSettings {
   liveTally: LiveTally;
   /** F19: alert when at least this percent of reporting devices are lost. */
   alertPercent: number;
+  /** F21: live mode with Class Gate (ask + vote) instead of the two tap buttons. */
+  gate: boolean;
 }
 
 /**
@@ -108,6 +110,43 @@ export interface SessionDoc {
   live: LiveState | null;
   /** F16/F17: Sealed mode only. */
   sealed: SealedState | null;
+  /** F21: Class Gate only (absent on older documents). */
+  gate?: GateState | null;
+}
+
+/** A question (or preset) the class can vote on. Only `bullets`: no token, no time of writing, no order (F4). */
+export interface GateItem {
+  id: string;
+  bullets: string[];
+  preset: boolean;
+  /** Share of voters that must agree. */
+  tau: number;
+  /** End of its voting window (ms); null for presets (always open). */
+  endsAt: number | null;
+}
+
+/** What reaches the professor's screen: only approved items. */
+export interface GateApproved {
+  id: string;
+  bullets: string[];
+  preset: boolean;
+  /** "~60% agree" (F8 pipeline), or no number when too few voted. */
+  percent: Released;
+  at: number;
+}
+
+export interface GateState {
+  windowStartedAt: number;
+  windowIndex: number;
+  /** TRUE number of questions waiting in the pool. Never in a view. */
+  pooled: number;
+  open: GateItem[];
+  approved: GateApproved[];
+  /** Current Sparse Vector run (its ε is already spent). Never in a view. */
+  run: { rho: number; epsilon: number } | null;
+  presetResetAt: number;
+  limitReached: boolean;
+  ended: boolean;
 }
 
 /**
@@ -205,6 +244,9 @@ export const K = {
   sealedBlobs: (id: string) => `s:${id}:sealed:blobs`,
   sealedShare: (id: string) => `s:${id}:sealed:share`,
   liveShares: (id: string, window: number) => `s:${id}:live:${window}:shares`,
+  gatePool: (id: string) => `s:${id}:gate:pool`,
+  gateVotes: (id: string, item: string) => `s:${id}:gate:votes:${item}`,
+  gateAsks: (id: string, window: number) => `s:${id}:gate:asks:${window}`,
   joinCode: (code: string) => `jc:${code}`,
   powUsed: (h: string) => `pow:${h}`,
 };

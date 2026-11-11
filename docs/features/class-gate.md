@@ -1,6 +1,6 @@
 # F21 — Class Gate: peer-approved anonymous questions (Live mode)
 
-**Status:** proposed, not built. To be implemented as a new sub-plan (**SP15**) after the master plan's Phase 3.
+**Status:** built as sub-plan **SP15** (after Phase 3). Code: `src/lib/session/gate.ts`, `src/lib/privacy/svt.ts`, `src/lib/rewrite/abuse.ts`, `src/components/gate.tsx`. See "As built" at the end for where the build differs from this spec.
 **Master plan:** [`docs/hushround-plan.md`](../hushround-plan.md)
 
 > In live mode, any student can ask a question. The question is rewritten so nobody can tell who wrote it, then shown to the **class** (not the professor). Students agree or disagree. Only questions the class approves reach the professor.
@@ -152,7 +152,10 @@ q_i = agree_i − τ · voters_i  ≥ 0 ?
    - Example: 20 students vote on "Can you redo slide 12?". It needs 10 agrees to reach the screen. A preset needs only 6.
    - Presets are lower because if 6 of 20 voters are lost, the professor should know, even if most of the class is fine.
 
-### Still open (to be decided later; changes only numbers or one extra rule)
+5. **Option A: at most 5 approved questions per session, each shown with "~N% agree".** (Decided after SP14.)
+6. **Adapt to class size:** under 60 students joined, each decision spends twice as much (ε 1.0 instead of 0.5) so it is reliable; about 3 questions then fit in a session instead of 5. (Decided after SP14.)
+
+### Background for decisions 5 and 6 (kept for the report)
 
 5. **How many approved questions can reach the screen per session, and what is shown with them.**
 
@@ -187,4 +190,15 @@ q_i = agree_i − τ · voters_i  ≥ 0 ?
      - Turn Class Gate on only in larger classes (as local DP turns on at 100+), and keep simple taps below that.
      - Spend more per decision in small classes (for example 1.0 each): fewer questions (about 4), but reliable ones.
      - Combine: approval needs at least k voters plus a clear majority, and the screen shows "Approved" without a number.
-   - The SP15 "Done when" item "70% approved in most runs, 20% rarely" must state the class size it is tested at, once this is decided.
+   - The SP15 "Done when" item "70% approved in most runs, 20% rarely" is tested at 30 voters (ε 1.0) and at 100 voters (ε 0.5).
+
+---
+
+## 9. As built (SP15)
+
+- **One decision per item, at the end of its window** (a question's 3 minutes; the presets every 3 minutes, after which their votes start over). The spec said "re-checked every release window"; the build showed that checking the same item every minute lets a failing preset pass by luck sooner or later (the budget still held, but the screen would show things the class didn't want). One decision per item makes "repeated checking" impossible by construction. Release windows still run every 60 s, for the pool mix.
+- **Budget:** each Sparse Vector run is paid when it starts (ε 0.5, or 1.0 under 60 students), and each approval adds ε 0.3 for its "~N% agree". A run is only started if the approval and its percent would still fit. Standard level: 5 × 0.8 = 4.0 on top of "~N joined" (1.0) = the 5.0 cap. Small class: 3 × 1.3 = 3.9.
+- **"~N% agree"** is the ratio of a noisy agree count and a noisy voter count (ε 0.15 each), rounded to 5%. With 30 voters it is accurate to roughly ±15 points; if the noisy voter count is below k, the screen shows "Approved" without a number.
+- **Insult filter:** rule-based, run before any AI call and again on the rewritten text: profanity and slurs always, insult words only when aimed at a person ("you are useless", "stupid prof"), so "is this a stupid question?" passes. A word list misses creative abuse.
+- **Not built:** local DP for the presets in classes of 100+ (the presets use the central Sparse Vector test like every other item), and the optional two-server tie-in.
+- **Class Gate is a choice inside Live signals** ("What students can do": Tap signals / Class Gate). The tap mode, with all its Phase 2 and 3 options, is unchanged.

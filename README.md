@@ -2,12 +2,12 @@
 
 **Say it straight. Stay unseen.** Anonymous, account-free classroom feedback, where every privacy promise is backed by a technique from the course.
 
-This repository contains **Phase 1 (MVP, SP0–SP4)**, **Phase 2 (Classroom-ready, SP5–SP8)** and **Phase 3 (Privacy Lab, SP9–SP14)** of the plan.
+This repository contains **Phase 1 (MVP, SP0–SP4)**, **Phase 2 (Classroom-ready, SP5–SP8)** , **Phase 3 (Privacy Lab, SP9–SP14)** of the plan, and **SP15 Class Gate** from [`docs/features/class-gate.md`](docs/features/class-gate.md).
 
 ## Planning documents
 
 - [`docs/hushround-plan.md`](docs/hushround-plan.md): the master plan (v3), exactly as written.
-- [`docs/features/class-gate.md`](docs/features/class-gate.md): proposed F21 *Class Gate*, peer-approved anonymous questions for live mode (not built yet).
+- [`docs/features/class-gate.md`](docs/features/class-gate.md): F21 *Class Gate*, peer-approved anonymous questions for live mode (built as SP15; see its "As built" section).
 
 ## Run it
 
@@ -64,6 +64,20 @@ npm run eval                   # §13 evaluation harness → eval/results/ (tabl
 
 Crypto libraries: `shamir-secret-sharing` (independently audited), `paillier-bigint`, `@noble/curves` (ristretto255, X25519, Ed25519), `@noble/ciphers` (AES-GCM), `@noble/hashes`. The garbled circuit and the oblivious transfer are small hand-written modules, labelled **demo-only** in the code and in the UI.
 
+## What is in SP15 (Class Gate, F21)
+
+Live signals → **What students can do → Class Gate: ask and vote**.
+
+| Spec item | Where |
+|---|---|
+| S10 Ask: privacy check ("What the class will see"), insult filter, then into a pool as `{bullets}` only | `src/app/api/sessions/[id]/gate/route.ts`, `src/lib/rewrite/abuse.ts` |
+| Threshold pool mix: batches of at least 3, at most once a minute, a random part kept back | `releasePool` in `src/lib/session/gate.ts` |
+| S11 Vote: Agree / Disagree / Skip, one changeable vote per device, same request size for every vote, the same list on every phone (authors included) | `vote` in `src/lib/session/gate.ts`, `src/components/gate.tsx` |
+| Presets "The pace is too fast." / "I'm lost on the current part." (30% of voters) | `PRESETS` in `src/lib/session/gate.ts` |
+| Approval: k voters (true count) + Sparse Vector Technique (AboveThreshold), one decision per item | `src/lib/privacy/svt.ts`, `decide` in `src/lib/session/gate.ts` |
+| Projector: approved items only, with "~N% agree"; 5 per session (about 3 under 60 students) | `GateBoard` in `src/components/gate.tsx`, `releasePercent` in `src/lib/privacy/release.ts` |
+| Deletion: a question and its votes when its window ends; votes on approval | `advanceGate` in `src/lib/session/gate.ts` |
+
 ### Running the two-server demo (F18, F19)
 
 Server B is a **second deployment of this same app** with its own secret and its own store:
@@ -100,6 +114,8 @@ HUSHROUND_SERVER_B_URL=http://localhost:3200 HUSHROUND_AB_SECRET=<shared> npm st
 | Rating averages, per presenter (4 criteria × 0.5) | 2.0 |
 | Sealed session at close: noisy number of ratings + 4 criterion totals (1 × 0.5 + 4 × 0.5) | 2.5 |
 | Two-server live signals or yes/no alert, per window (max 10) | 0.1 (each server also enforces its own cap) |
+| Class Gate decision, per Sparse Vector run (= per approved question; failures cost nothing more) | 0.5 (1.0 under 60 students) |
+| Class Gate "~N% agree", per approved question | 0.3 |
 | **Cap** | **5.0** |
 
 High privacy halves every value, including the cap.
@@ -124,7 +140,17 @@ What this means in practice:
 - **Section compare** hashes topics to ristretto255 with a per-comparison salt. The topic LIST is shared by design; each side's choices only ever leave the browser as blinded points. Count mode shuffles the re-blinded sets so only the number of shared topics is learned.
 - **Evaluation finding that changed the product:** the k/l/t evaluation showed that checking k on the noisy group size alone let about 4% of 2–3-person groups into a breakdown. Breakdown groups now need a true size of at least k as well (like the comment k-threshold).
 
+### SP15 Class Gate
+
+- **The professor's screen only ever receives approved items.** Its API response has no field for open questions; a test walks it.
+- **The percentage counts only students who voted** (owner's decision 1): Skip doesn't count, and neither do students who are watching the professor.
+- **One decision per item**, at the end of its window. Checking the same item every minute would let a failing one pass by luck eventually; one decision makes that impossible. A Sparse Vector run is paid when it starts, so every "no" before a "yes" is already covered.
+- **Owner's decisions 5 and 6:** at most 5 approvals per session with "~N% agree"; under 60 students joined (noisy count) each decision spends twice as much, so decisions are reliable at about 30 voters and about 3 questions fit.
+- **Insults are rejected before any AI call** and again on the rewritten text; only the author's phone is told, nothing is stored.
+
 ### Limits (stated honestly, §14)
+
+- **Class Gate in very small classes** (under ~20 voters) is still noisy: a question that 20% agree with can pass in roughly one decision out of ten. The insult filter is a word list and misses creative abuse. Local DP for the presets (100+ students) and the two-server tie-in were not built.
 
 - **Range checks on encrypted or shared inputs are not solved.** A cheating phone can encrypt or share 1000 instead of 1–5 (or 0/1). Sealed mode discards totals no honest class could produce; two-server mode has no such check yet.
 - **Semi-honest model throughout:** Server A could hand phones a fake Server B key, and the host's browser is trusted to forget the class rep's share. Both are part of "a malicious server that changes the code it serves" (out of scope, §4).

@@ -44,6 +44,12 @@ export const CONFIG = {
     sealedCount: 0.5,
     /** Sealed (F17): each encrypted criterion total, sensitivity 5 (a dummy adds 0, a rating 1–5). */
     sealedCriterion: 0.5,
+    /** Class Gate (F21): one Sparse Vector run per approved question (classes of 60+). */
+    gateDecision: 0.5,
+    /** Class Gate in classes under 60: twice the budget per decision, so decisions are reliable (owner's choice). */
+    gateDecisionSmall: 1.0,
+    /** Class Gate: the "~N% agree" of each approved question (agree and voters, half each). */
+    gatePercent: 0.3,
     /** Once per session: the "~N joined" counter (parallel composition over windows). */
     joined: 1.0,
     /** Hard cap per session. */
@@ -92,6 +98,24 @@ export const CONFIG = {
     /** Added to A's input so negative noise never wraps around. */
     offset: 256,
     defaultAlertPercent: 30,
+  },
+  /** F21 Class Gate (docs/features/class-gate.md). */
+  gate: {
+    /** Share of VOTERS that must agree (owner's decision 1 and 4). */
+    questionTau: 0.5,
+    presetTau: 0.3,
+    /** Owner's decision 5 (option A): at most 5 approved questions per session, shown with "~N% agree". */
+    maxApprovals: 5,
+    /** Owner's decision 6: below this (noisy) joined count, decisions use gateDecisionSmall. */
+    smallClassBelow: 60,
+    /** How long a released question can be voted on. */
+    voteWindowSec: intEnv("HUSHROUND_GATE_VOTE_SEC", 180),
+    /** Presets ("too fast", "lost") are decided once per period, then their votes start over. */
+    presetResetSec: intEnv("HUSHROUND_GATE_PRESET_RESET_SEC", 180),
+    /** Questions a device may add per release window, and limits on what is waiting / open. */
+    asksPerWindow: 2,
+    maxPooled: 60,
+    maxOpen: 12,
   },
   /** Hard cap on AI calls per session, so abuse can only ever cost a little. */
   aiCallsPerSession: 600,

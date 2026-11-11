@@ -108,3 +108,17 @@ export function averageFromNoisy(noisySum: number, noisyCount: number, k: number
   const v = Math.round(Math.min(hi, Math.max(lo, noisySum / noisyCount)) * 10) / 10;
   return Object.freeze({ released: true as const, display: `~${v.toFixed(1)}`, value: v });
 }
+
+/**
+ * F21: "~60% agree" for an approved Class Gate question. Agree and voter
+ * counts each get half of ε (sensitivity 1 each); the ratio is
+ * post-processing, rounded to 5 %. If the noisy voter count is below k, no
+ * number is shown (value null, empty display): the question is still approved.
+ */
+export function releasePercent(agree: number, voters: number, epsilon: number, k: number, noise = discreteLaplace): Released {
+  const a = Math.max(0, agree + noise(epsilon / 2, 1));
+  const v = voters + noise(epsilon / 2, 1);
+  if (v < k) return Object.freeze({ released: true as const, display: "", value: null });
+  const p = Math.min(100, Math.max(0, Math.round((100 * a) / v / 5) * 5));
+  return Object.freeze({ released: true as const, display: `~${p}%`, value: p });
+}

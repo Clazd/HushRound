@@ -40,6 +40,7 @@ import { CoSign, ContextQuestion, LiveSignals, Rubric } from "@/components/stude
 import { buildDoneBody, type FinalInner } from "@/lib/mix/final-message";
 import { buildSealedMessage } from "@/lib/client/sealed";
 import { sealedRule } from "@/components/sealed";
+import { GateStudent } from "@/components/gate";
 
 type Stage = "write" | "checking" | "check" | "joining-mix" | "mixed";
 type Approved = { round: number; item: { bullets: string[]; tag: RewriteResponse["preview"]["tag"] }; sig: string; sealSig?: string };
@@ -278,6 +279,15 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
           <h1 className="font-heading text-3xl font-bold">{hasSent ? "Sealed. Thank you." : "Collection has closed"}</h1>
           <p className="text-fg-muted">{sealedRule(view.sealed.unsealAfter)}</p>
         </section>
+      </Shell>
+    );
+  }
+
+  // S10 + S11: Class Gate (ask, vote).
+  if (view.gate) {
+    return (
+      <Shell header={header}>
+        <GateStudent id={id} view={view} headers={headers} now={now} />
       </Shell>
     );
   }

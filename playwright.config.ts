@@ -38,6 +38,8 @@ export default defineConfig({
         HUSHROUND_GRACE_SEC: "8",
         HUSHROUND_COSIGN_SEC: "10",
         HUSHROUND_LIVE_INTERVAL_SEC: "8",
+        HUSHROUND_GATE_VOTE_SEC: "14",
+        HUSHROUND_GATE_PRESET_RESET_SEC: "30",
         // F18/F19: Server B is a second process with its own secret and its own (in-memory) store.
         HUSHROUND_SERVER_B_URL: `http://localhost:${PORT_B}`,
         HUSHROUND_AB_SECRET: AB_SECRET,
