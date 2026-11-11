@@ -44,7 +44,7 @@ function monoMark(dark: string, light: string): string {
     `<rect x="19" y="15" width="8" height="34" rx="4" fill="${light}"/>`,
     `<rect x="37" y="15" width="8" height="34" rx="4" fill="${light}"/>`,
     // A dark outline around the light wave keeps it readable where it crosses the light stems.
-    `<path d="${wave}" fill="none" stroke="${dark}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`,
+    `<path d="${wave}" fill="none" stroke="${dark}" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>`,
     `<path d="${wave}" fill="none" stroke="${light}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,
   ].join("");
 }
