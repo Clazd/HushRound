@@ -220,15 +220,80 @@ whoosh(fr(C1, 54), dur=0.5, gain=0.35, bus="sfx")              # 30 heads turn a
 boom(fr(C1, 100), gain=0.55, bus="sfx")                         # At once
 kick(fr(C1, 100), gain=0.35, bus="sfx")
 whoosh(fr(C1, 106), dur=1.0, gain=0.28, rising=False, bus="sfx")  # pulled back out
-thump(fr(C2, 40), gain=0.3, bus="sfx")                          # the class becomes one
-whoosh(fr(C2, 60), dur=0.9, gain=0.14, bus="sfx")               # the professor's beam
-bell(86, fr(C2, 74), gain=0.05, bus="sfx")
-whoosh(fr(C3, 0), dur=0.9, gain=0.18, bus="sfx")                # leaning into the gap
-bell(91, fr(C3, 204), gain=0.08, bus="sfx")                     # one voice arrives
-boom(fr(C3, 203), gain=0.25, bus="sfx")
+def tick(start, gain=0.05, bright=4):
+    """A short, dry click: a tap, a vote, a card."""
+    n = int(0.03 * SR)
+    noise = rng.standard_normal(n)
+    hp = noise - np.convolve(noise, np.ones(bright) / bright, mode="same")
+    add(hp * np.exp(-np.arange(n) / SR * 160), start, gain, rng.uniform(-0.4, 0.4), "sfx")
+
+
+def hiss(start, dur=0.5, gain=0.08):
+    """A short burn: the name tag going up in smoke."""
+    n = int(dur * SR)
+    noise = rng.standard_normal(n)
+    hp = noise - np.convolve(noise, np.ones(3) / 3, mode="same")
+    add(hp * np.sin(np.linspace(0, np.pi, n)) ** 2, start, gain, 0.2, "sfx")
+
+
+# 3. Two people: open, the class, pan, the professor, the floor cracks, fold into the H.
+whoosh(fr(C2, 0), dur=0.7, gain=0.18, bus="sfx")
+bell(83, fr(C2, 38), gain=0.07, bus="sfx")
+whoosh(fr(C2, 50), dur=1.1, gain=0.14, bus="sfx")
+bell(86, fr(C2, 95), gain=0.07, bus="sfx")
+for k in range(6):
+    tick(fr(C2, 128) + k * 0.025, gain=0.12, bright=2)
+boom(fr(C2, 132), gain=0.45, bus="sfx")
+whoosh(fr(C2, 156), dur=0.9, gain=0.2, rising=False, bus="sfx")
+thump(fr(C2, 184), gain=0.25, bus="sfx")
+
+# 4. The voice: the gap closes, phones slide in, typing, comments fly, names burn, everything spirals in.
+whoosh(fr(C3, 4), dur=1.0, gain=0.14, bus="sfx")
+bell(88, fr(C3, 10), gain=0.06, bus="sfx")
+boom(fr(C3, 34), gain=0.3, bus="sfx")
+whoosh(fr(C3, 44), dur=0.8, gain=0.2, bus="sfx")
+for k in range(16):
+    tick(fr(C3, 72 + k * 2.2 + (k % 3)), gain=0.035)
+whoosh(fr(C3, 110), dur=1.1, gain=0.2, bus="sfx")
+for k in range(3):
+    hiss(fr(C3, 166 + k * 7), dur=0.55, gain=0.09)
+whoosh(fr(C3, 194), dur=1.0, gain=0.22, rising=False, bus="sfx")
+thump(fr(C3, 222), gain=0.25, bus="sfx")
+
 boom(C4, gain=0.6, bus="sfx")                                   # the logo
 for cue in (C5, C6, C7, C8):                                    # diving through the round
     whoosh(cue - 0.62, dur=1.15, gain=0.32, bus="sfx")
+# 6a. Live questions: questions pop, votes tick in, the losers drop, the winner lands on the screen.
+for k in range(3):
+    blip(fr(C5, 20 + k * 8), 520, 880, dur=0.14, gain=0.09)
+for k in range(24):
+    tick(fr(C5, 54 + k * 1.7 + (k % 4)), gain=0.03, bright=6)
+for k in range(2):
+    blip(fr(C5, 100 + k * 8), 700, 260, dur=0.2, gain=0.07)
+whoosh(fr(C5, 102), dur=0.9, gain=0.2, bus="sfx")
+bell(86, fr(C5, 132), gain=0.1, bus="sfx")
+
+# 6b. After class: taps, cards into the deck, a riffle shuffle, all turn over at once, the magnifier.
+for k in range(6):
+    tick(fr(C6, 10 + k * 6), gain=0.09, bright=3)
+    whoosh(fr(C6, 12 + k * 6), dur=0.35, gain=0.05, bus="sfx")
+for k in range(14):
+    tick(fr(C6, 48 + k * 2), gain=0.06, bright=2)
+boom(fr(C6, 84), gain=0.4, bus="sfx")
+bell(88, fr(C6, 86), gain=0.1, bus="sfx")
+whoosh(fr(C6, 104), dur=1.1, gain=0.13, bus="sfx")
+blip(fr(C6, 122), 620, 380, dur=0.3, gain=0.07)
+
+# 6c. Presentations: stars rise, the envelope seals, flies, and opens on the presenter's phone.
+for k in range(10):
+    bell(93 + (k % 3) * 2, fr(C7, 44 + k * 3.4), gain=0.012, bus="sfx")
+thump(fr(C7, 90), gain=0.28, bus="sfx")
+tick(fr(C7, 96), gain=0.1, bright=2)
+whoosh(fr(C7, 100), dur=0.8, gain=0.2, bus="sfx")
+bell(88, fr(C7, 124), gain=0.1, bus="sfx")
+for k in range(5):
+    tick(fr(C7, 112 + k * 3), gain=0.05, bright=3)
+
 for k in (128, 158, 179):                                       # Scan. Speak. Stay unseen
     kick(fr(C8, k), gain=0.32, bus="sfx")
 

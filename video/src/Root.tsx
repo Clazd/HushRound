@@ -1,9 +1,11 @@
 import React from "react";
 import { Composition, Folder } from "remotion";
 import { Demo } from "./Demo";
-import { AfterClass, LiveQuestions, LogoReveal, Outro, Presentations } from "./scenes/Brand";
+import { LogoReveal, Outro } from "./scenes/Brand";
+import { AfterClass, LiveQuestions, Presentations } from "./scenes/Modes";
 import { Seen, Silence } from "./scenes/Opening";
-import { TheVoice, TwoPeople } from "./scenes/Story";
+import { TwoPeople } from "./scenes/Gap";
+import { TheVoice } from "./scenes/Voice";
 import { FPS, HEIGHT, SCENES, TOTAL, WIDTH } from "./theme";
 import "./theme"; // loads the fonts
 

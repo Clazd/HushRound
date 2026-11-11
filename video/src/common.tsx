@@ -53,59 +53,6 @@ export const Caption: React.FC<{ from: number; to: number; children: React.React
   );
 };
 
-/** Right-hand text for the three mode scenes: each word of the title swings in on its own. */
-export const ModePanel: React.FC<{ when: string; title: string; text: string; end: number }> = ({ when, title, text, end }) => {
-  const frame = useCurrentFrame();
-  const rise = (d: number) => ({
-    opacity: fade(frame, 10 + d, end),
-    translate: `0px ${interpolate(frame, [10 + d, 34 + d], [24, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.bezier(0.16, 1, 0.3, 1) })}px`,
-  });
-  return (
-    <AbsoluteFill style={{ left: 1010, right: 120, justifyContent: "center", fontFamily: FONT }}>
-      <div style={{ fontSize: 44, fontWeight: 400, color: C.amber, ...rise(0) }}>{when}</div>
-      <div style={{ fontSize: 112, fontWeight: 800, color: C.text, lineHeight: 1.05, letterSpacing: "-0.02em", marginTop: 8, display: "flex", gap: 28 }}>
-        {title.split(" ").map((w, i) => (
-          <span
-            key={i}
-            style={{
-              display: "inline-block",
-              opacity: fade(frame, 14 + i * 5, end),
-              translate: `${interpolate(frame, [14 + i * 5, 34 + i * 5], [120, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.back(1.4)) })}px 0px`,
-            }}
-          >
-            {w}
-          </span>
-        ))}
-      </div>
-      <div style={{ fontSize: 52, fontWeight: 400, color: C.muted, lineHeight: 1.3, marginTop: 28, maxWidth: 760, ...rise(18) }}>{text}</div>
-    </AbsoluteFill>
-  );
-};
-
-/** Lecture-hall seats inside the round, in logo units: four curved rows. */
-export const SEATS: { x: number; y: number }[] = (() => {
-  const rows = [
-    { y: 22, n: 6 },
-    { y: 29, n: 8 },
-    { y: 36, n: 8 },
-    { y: 43, n: 6 },
-  ];
-  const out: { x: number; y: number }[] = [];
-  for (const row of rows) {
-    const span = row.n * 5.4;
-    for (let i = 0; i < row.n; i++) {
-      const x = 32 - span / 2 + 2.7 + i * 5.4;
-      // Rows curve like a lecture hall.
-      const y = row.y + ((x - 32) / 16) ** 2 * 2.2;
-      out.push({ x, y });
-    }
-  }
-  return out;
-})();
-
-/** The student with something to say. */
-export const ASKER = 12;
-
 /**
  * Flying through space: stars stream out from the centre. `travel` is how far
  * the camera has moved (grows with time); `streak` is how long each trail is.

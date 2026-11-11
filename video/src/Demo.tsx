@@ -1,9 +1,11 @@
 import React from "react";
 import { Audio } from "@remotion/media";
 import { AbsoluteFill, Series, interpolate, staticFile } from "remotion";
-import { AfterClass, LiveQuestions, LogoReveal, Outro, Presentations } from "./scenes/Brand";
+import { LogoReveal, Outro } from "./scenes/Brand";
+import { AfterClass, LiveQuestions, Presentations } from "./scenes/Modes";
 import { Seen, Silence } from "./scenes/Opening";
-import { TheVoice, TwoPeople } from "./scenes/Story";
+import { TwoPeople } from "./scenes/Gap";
+import { TheVoice } from "./scenes/Voice";
 import { SCENES, TOTAL, VO_OFFSET } from "./theme";
 
 /** Where the voice ends (50.7 s of speech). */
