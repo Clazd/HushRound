@@ -9,6 +9,8 @@ import type { StudentView } from "@/lib/client/types";
 import { CONFIG } from "@/lib/config";
 import { randomInt } from "@/lib/crypto/random";
 import { randomizedResponse } from "@/lib/privacy/rr";
+import { pubFromHex } from "@/lib/crypto/ecies";
+import { sealForB, splitShare } from "@/lib/crypto/shares";
 
 type Headers = () => Record<string, string>;
 
@@ -73,31 +75,44 @@ export function LiveSignals({ id, view, headers, now, onRefresh }: { id: string;
   const [chosen, setChosen] = useState<Signal | null>(null);
   const reportAt = useRef<{ window: number; at: number } | null>(null);
   const ldp = live.ldpEpsilon;
+  const shares = live.serverBKey;
+  // Local DP and the two-server modes keep the tap on the phone until the window's report.
+  const reportMode = ldp !== null || shares !== null;
   const tapped = live.tapped || sentWindow === live.windowId;
 
   const sendReport = useCallback(async () => {
-    if (ldp === null) return;
-    // Randomized response on the phone: the server never sees the true answer (F11).
-    const bits = [randomizedResponse(choice.current === "lost", ldp) ? 1 : 0, randomizedResponse(choice.current === "fast", ldp) ? 1 : 0];
+    if (!reportMode) return;
+    let body: Record<string, unknown>;
+    if (shares !== null) {
+      // F18: split each bit into two random shares; Server B's half is encrypted to Server B.
+      const bPub = pubFromHex(shares);
+      if (!bPub) return;
+      const [lostA, lostB] = splitShare(choice.current === "lost" ? 1 : 0);
+      const [fastA, fastB] = splitShare(choice.current === "fast" ? 1 : 0);
+      body = { windowId: live.windowId, a: [lostA, fastA], b: sealForB(bPub, id, live.windowId, [lostB, fastB]) };
+    } else {
+      // Randomized response on the phone: the server never sees the true answer (F11).
+      body = { windowId: live.windowId, bits: [randomizedResponse(choice.current === "lost", ldp!) ? 1 : 0, randomizedResponse(choice.current === "fast", ldp!) ? 1 : 0] };
+    }
     choice.current = null;
     setChosen(null);
-    await api(`/api/sessions/${id}/live`, { method: "POST", headers: headers(), body: { windowId: live.windowId, bits } });
+    await api(`/api/sessions/${id}/live`, { method: "POST", headers: headers(), body });
     setSentWindow(live.windowId);
-  }, [id, headers, ldp, live.windowId]);
+  }, [id, headers, ldp, shares, reportMode, live.windowId]);
 
-  // In local-DP mode EVERY phone reports once per window, at a random moment, tapped or not.
+  // In these modes EVERY phone reports once per window, at a random moment, tapped or not.
   useEffect(() => {
-    if (ldp === null || live.finished || live.tapped) return;
+    if (!reportMode || live.finished || live.tapped) return;
     if (reportAt.current?.window !== live.windowId) {
       const span = live.intervalSec * 1000;
       reportAt.current = { window: live.windowId, at: live.windowStartedAt + span * 0.3 + randomInt(Math.floor(span * 0.5)) };
     }
     if (sentWindow !== live.windowId && now >= reportAt.current.at) void sendReport();
-  }, [ldp, live, now, sentWindow, sendReport]);
+  }, [reportMode, live, now, sentWindow, sendReport]);
 
   async function tap(signal: Signal) {
     setError(null);
-    if (ldp !== null) {
+    if (reportMode) {
       choice.current = signal;
       setChosen(signal);
       return;
@@ -118,8 +133,8 @@ export function LiveSignals({ id, view, headers, now, onRefresh }: { id: string;
     );
   }
 
-  const waiting = ldp !== null ? chosen !== null : tapped;
-  const disabled = ldp !== null ? false : tapped;
+  const waiting = reportMode ? chosen !== null : tapped;
+  const disabled = reportMode ? false : tapped;
   const button = "flex min-h-40 w-full flex-col items-center justify-center gap-3 rounded-[var(--radius-card)] border-2 font-heading text-3xl font-bold transition-colors disabled:opacity-50";
   return (
     <section className="space-y-5" data-testid="s7">
@@ -136,6 +151,12 @@ export function LiveSignals({ id, view, headers, now, onRefresh }: { id: string;
         {waiting ? "Counted in the next update." : "One tap per update. Taps are mixed with others before they show."}
       </p>
       {ldp !== null && <p className="text-center text-xs text-fg-muted">Large class: your phone scrambles its answer before sending, so not even HushRound sees your real tap.</p>}
+      {shares !== null && (
+        <p className="text-center text-xs text-fg-muted" data-testid="two-server-note">
+          Two-server demo: your phone splits each tap into two random numbers, one for each server. Neither server alone can tell
+          whether you tapped.
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-center text-tag-concern">
           {error}

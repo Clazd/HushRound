@@ -100,7 +100,7 @@ export function normaliseContext(input: unknown): SessionSettings["context"] {
 
 export function normaliseSettings(input: SettingsInput): SessionSettings {
   const mode: Mode = input.mode === "live" || input.mode === "presentations" || input.mode === "sealed" ? input.mode : "timed";
-  const liveTally: LiveTally = mode === "live" && (input.liveTally === "two-server" || input.liveTally === "alert") ? input.liveTally : "pool";
+  const liveTally: LiveTally = mode === "live" && (input.liveTally === "two-server" || input.liveTally === "alert") ? input.liveTally : "single";
   const sizeRaw = Number(input.expectedClassSize);
   return {
     mode,
@@ -190,7 +190,7 @@ export async function createSession(
 ): Promise<{ doc: SessionDoc; hostKey: string }> {
   const settings = normaliseSettings(input);
   const sealedSetup = settings.mode === "sealed" ? validateSealedInput(extras.sealed, now) : null;
-  if (settings.mode === "live" && settings.liveTally !== "pool" && !extras.serverBKey) {
+  if (settings.mode === "live" && settings.liveTally !== "single" && !extras.serverBKey) {
     throw new SessionError("Two-server counting needs Server B, which isn't set up on this deployment.", 400);
   }
   const id = randomId(12);
@@ -216,7 +216,7 @@ export async function createSession(
     round,
     budget,
     joined: { closed: 0, noisyIncrements: [] },
-    live: settings.mode === "live" ? newLiveState(now, settings.liveTally === "pool" ? null : (extras.serverBKey ?? null)) : null,
+    live: settings.mode === "live" ? newLiveState(now, settings.liveTally === "single" ? null : (extras.serverBKey ?? null)) : null,
     sealed: sealedSetup ? { ...sealedSetup.state, signPub: signPubFromSeed(sealedSignSeed(id)) } : null,
   };
   await store.set(K.session(id), JSON.stringify(doc), expSec(doc), { nx: true });

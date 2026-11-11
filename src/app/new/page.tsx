@@ -28,7 +28,7 @@ export default function Setup() {
   const [classSize, setClassSize] = useState<string>("");
   const [mode, setMode] = useState<"timed" | "live" | "presentations" | "sealed">("timed");
   const [unsealDay, setUnsealDay] = useState(() => isoDay(Date.now() + 30 * DAY));
-  const [liveTally, setLiveTally] = useState<"pool" | "two-server" | "alert">("pool");
+  const [liveTally, setLiveTally] = useState<"single" | "two-server" | "alert">("single");
   const [alertPercent, setAlertPercent] = useState<number>(CONFIG.twoServer.defaultAlertPercent);
   const [stage, setStage] = useState<string | null>(null);
   const [label, setLabel] = useState("");
@@ -240,7 +240,7 @@ export default function Setup() {
                 <div className="mt-2 grid gap-2" role="radiogroup">
                   {(
                     [
-                      ["pool", "One server (default)", "Taps are mixed in a pool and released as noisy counts."],
+                      ["single", "One server (default)", "Taps are mixed in a pool and released as noisy counts."],
                       ["two-server", "Two servers (demo)", "Each phone splits its tap into two random shares, one per server. Neither server alone sees a tap."],
                       ["alert", "Yes/no alert only (demo)", "The two servers compare their shares in a garbled circuit. You only learn “re-explain needed?”."],
                     ] as const

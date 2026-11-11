@@ -9,13 +9,20 @@
  *   capped, so the total ε is bounded (sequential composition).
  * - F11 local DP: with 100+ joined devices, every phone sends one randomized
  *   report per window instead, and the server never sees a true answer.
+ * - F18/F19 (Privacy Lab, needs Server B): every phone sends one report per
+ *   window, tapped or not: additive shares of its two bits, one share for
+ *   this server and one encrypted to Server B. The window's count is the sum
+ *   of both servers' noisy sums (F18), or only a yes/no answer from a
+ *   garbled circuit run between the two servers (F19).
  */
 import { CONFIG } from "../config";
-import { randomInt } from "../crypto/random";
+import { randomId, randomInt } from "../crypto/random";
 import { scaledEpsilon, trySpend } from "../privacy/budget";
 import { fromNoisy, type Released, releaseCount } from "../privacy/release";
 import { rrEstimate } from "../privacy/rr";
 import { secureShuffle } from "../privacy/shuffle";
+import { B_BLOB_CHARS, isU32 } from "../crypto/shares";
+import { garbledAlert, getServerB, twoServerTally } from "../mpc/client";
 import { LockBusy, type Store, withLock } from "../store";
 import { K, type LiveRelease, type LiveState, type SessionDoc } from "./model";
 
@@ -49,13 +56,48 @@ function joinedEstimate(doc: SessionDoc): number {
 /** Start the next window; local DP is chosen from the NOISY joined count. */
 async function nextWindow(store: Store, doc: SessionDoc, now: number) {
   const live = doc.live!;
-  await store.del(K.liveTapped(doc.id, live.windowId)); // cooldown resets with the window
+  await store.del(K.liveTapped(doc.id, live.windowId), K.liveShares(doc.id, live.windowId)); // cooldown resets with the window
   live.windowId++;
   live.windowStartedAt = now;
   live.reports = { n: 0, lost: 0, fast: 0 };
-  if (live.releases.length >= CONFIG.live.maxReleases) live.exhausted = true;
+  if (live.releases.length + live.alerts.length + live.failedWindows >= CONFIG.live.maxReleases) live.exhausted = true;
+  if (live.serverBKey) return; // two-server modes already never show a single tap to either server
   const wantLdp = joinedEstimate(doc) >= CONFIG.live.ldpThreshold;
   if (wantLdp !== live.ldp && live.pool.lost + live.pool.fast === 0) live.ldp = wantLdp;
+}
+
+/**
+ * F18/F19: count one window with Server B. ε is charged first (also by
+ * Server B, on its own), so a failed call never buys a second answer.
+ */
+async function advanceTwoServer(store: Store, doc: SessionDoc, now: number): Promise<boolean> {
+  const live = doc.live!;
+  const raw = await store.hvals(K.liveShares(doc.id, live.windowId));
+  if (raw.length < CONFIG.live.minTaps) return false;
+  const eps = centralEps(doc);
+  if (!trySpend(doc.budget, eps)) {
+    live.exhausted = true;
+    return true;
+  }
+  const entries = raw.map((v) => JSON.parse(v) as { a: number[]; b: string });
+  const w = { sessionId: doc.id, windowId: live.windowId, epsilon: eps, a: entries.map((e) => e.a), blobs: entries.map((e) => e.b) };
+  const b = getServerB();
+  try {
+    if (!b) throw new Error("Server B is not configured");
+    if (doc.settings.liveTally === "alert") {
+      // Threshold over the devices that reported (every phone reports every window).
+      const threshold = Math.ceil((doc.settings.alertPercent / 100) * entries.length);
+      live.alerts.push({ alert: await garbledAlert(b, w, threshold), percent: doc.settings.alertPercent });
+    } else {
+      const [lost, fast] = await twoServerTally(b, w);
+      live.releases.push({ lost: fromNoisy(lost, CONFIG.live.minTaps), fast: fromNoisy(fast, CONFIG.live.minTaps), ldp: false });
+    }
+  } catch (err) {
+    console.error(`[live] two-server window failed: ${err instanceof Error ? err.message.slice(0, 80) : "unknown"}`);
+    live.failedWindows++;
+  }
+  await nextWindow(store, doc, now);
+  return true;
 }
 
 /** Split the pooled taps into released and retained, uniformly at random. */
@@ -83,6 +125,8 @@ export async function advanceLive(store: Store, doc: SessionDoc, now: number, fi
   const timeUp = now - live.windowStartedAt >= CONFIG.live.minIntervalSec * 1000;
   if (!timeUp && !final) return false;
   if (live.exhausted) return false;
+
+  if (live.serverBKey) return advanceTwoServer(store, doc, now);
 
   if (live.ldp) {
     // F11: only randomized reports exist. Estimate, then post-process.
@@ -120,6 +164,7 @@ export async function endLive(store: Store, doc: SessionDoc, now: number): Promi
   const live = doc.live!;
   await advanceLive(store, doc, now, true);
   live.ended = true;
+  await store.del(K.liveShares(doc.id, live.windowId));
   live.pool = { lost: 0, fast: 0 };
   live.reports = { n: 0, lost: 0, fast: 0 };
   doc.round.phase = "ended";
@@ -162,6 +207,24 @@ export async function tap(store: Store, doc: SessionDoc, tokenH: string, signal:
   });
 }
 
+/**
+ * Two-server modes (F18/F19): one report per device per window: this
+ * server's shares of [lost, fast] (uniformly random numbers) and Server B's
+ * shares, encrypted to Server B. Stored without the token, under a random key.
+ */
+export async function shareReport(store: Store, doc: SessionDoc, tokenH: string, windowId: unknown, a: unknown, b: unknown): Promise<void> {
+  if (!Array.isArray(a) || a.length !== 2 || !a.every(isU32) || typeof b !== "string" || b.length !== B_BLOB_CHARS) {
+    throw new LiveError("Malformed report", 400);
+  }
+  await mutate(store, doc, async (fresh) => {
+    const live = fresh.live!;
+    if (!live.serverBKey || windowId !== live.windowId) throw new LiveError("Window closed", 409);
+    if (!(await store.hsetnx(K.liveTapped(fresh.id, live.windowId), tokenH, "1", exp(fresh)))) return;
+    await store.hset(K.liveShares(fresh.id, live.windowId), randomId(16), JSON.stringify({ a, b }), exp(fresh));
+    live.reports.n++;
+  });
+}
+
 /** Local-DP mode: one randomized report (two bits) per device per window. */
 export async function ldpReport(store: Store, doc: SessionDoc, tokenH: string, windowId: unknown, bits: unknown): Promise<void> {
   if (!Array.isArray(bits) || bits.length !== 2 || !bits.every((b) => b === 0 || b === 1)) throw new LiveError("Malformed report", 400);
@@ -185,6 +248,8 @@ export interface StudentLiveView {
   tapped: boolean;
   /** Local DP: the ε each reported bit must use; null in central mode. */
   ldpEpsilon: number | null;
+  /** Two-server modes: Server B's public key (phones encrypt B's share to it); null otherwise. */
+  serverBKey: string | null;
   finished: boolean;
 }
 
@@ -196,11 +261,16 @@ export async function studentLiveView(store: Store, doc: SessionDoc, tokenH: str
     intervalSec: CONFIG.live.minIntervalSec,
     tapped: (await store.hget(K.liveTapped(doc.id, live.windowId), tokenH)) !== null,
     ldpEpsilon: live.ldp ? ldpBitEps(doc) : null,
+    serverBKey: live.serverBKey,
     finished: live.ended || live.exhausted,
   };
 }
 
 export interface HostLiveView {
+  tally: SessionDoc["settings"]["liveTally"];
+  alerts: LiveState["alerts"];
+  failedWindows: number;
+  reporting: boolean;
   releases: LiveRelease[];
   releasesLeft: number;
   nextReleaseAt: number;
@@ -212,8 +282,12 @@ export interface HostLiveView {
 export function hostLiveView(doc: SessionDoc): HostLiveView {
   const live = doc.live!;
   return {
+    tally: doc.settings.liveTally,
+    alerts: live.alerts,
+    failedWindows: live.failedWindows,
+    reporting: live.serverBKey !== null,
     releases: live.releases,
-    releasesLeft: live.ended || live.exhausted ? 0 : CONFIG.live.maxReleases - live.releases.length,
+    releasesLeft: live.ended || live.exhausted ? 0 : CONFIG.live.maxReleases - live.releases.length - live.alerts.length - live.failedWindows,
     nextReleaseAt: live.windowStartedAt + CONFIG.live.minIntervalSec * 1000,
     ldp: live.ldp,
     ended: live.ended,

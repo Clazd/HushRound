@@ -8,7 +8,7 @@ import type { PoolItem, Tag } from "../rewrite/types";
 export type Mode = "timed" | "live" | "presentations" | "sealed";
 
 /** How live taps are counted: one server with a pool mix (F15), two servers with additive shares (F18), or a yes/no alert only (F19). */
-export type LiveTally = "pool" | "two-server" | "alert";
+export type LiveTally = "single" | "two-server" | "alert";
 
 export interface SessionSettings {
   mode: Mode;

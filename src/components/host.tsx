@@ -97,7 +97,9 @@ function Gauge2({ icon, label, value, color }: { icon: React.ReactNode; label: s
 export function LiveBoard({ view, now, joinUrl, corner }: { view: HostView; now: number; joinUrl: string; corner: React.ReactNode }) {
   const live = view.live!;
   const latest = live.releases.at(-1) ?? null;
+  const latestAlert = live.alerts.at(-1) ?? null;
   const done = live.ended || live.exhausted;
+  const updates = live.releases.length + live.alerts.length;
   return (
     <main className="grid min-h-dvh grid-cols-1 gap-8 p-8 lg:grid-cols-[minmax(0,38fr)_minmax(0,62fr)]" data-testid="live-board">
       <QRPanel url={joinUrl} code={view.joinCode} />
@@ -106,10 +108,25 @@ export function LiveBoard({ view, now, joinUrl, corner }: { view: HostView; now:
           <h1 className="font-heading text-[64px] font-bold leading-tight">Live signals</h1>
           {corner}
         </div>
-        <div className="flex flex-wrap gap-6">
-          <Gauge2 icon={<CloudFog aria-hidden className="size-9" />} label="I'm lost" value={latest?.lost ?? null} color="var(--tag-confusion)" />
-          <Gauge2 icon={<Gauge aria-hidden className="size-9" />} label="Too fast" value={latest?.fast ?? null} color="var(--tag-concern)" />
-        </div>
+        {live.tally === "alert" ? (
+          <div className="rounded-[var(--radius-card)] bg-surface p-8 elevated" data-testid="alert-card">
+            <p className="flex items-center gap-3 text-[32px] font-semibold" style={{ color: "var(--tag-confusion)" }}>
+              <CloudFog aria-hidden className="size-9" /> Re-explain needed?
+            </p>
+            <p className="font-heading text-[96px] font-bold leading-none" data-testid="alert-answer">
+              {latestAlert === null ? "–" : latestAlert.alert ? "Yes" : "No"}
+            </p>
+            <p className="mt-3 text-2xl text-fg-muted">
+              “Yes” when about {view.settings.alertPercent}% or more of the phones say “I&apos;m lost”. Demo: the two servers compare
+              their random shares in a garbled circuit, so no count exists anywhere, only this answer.
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-6">
+            <Gauge2 icon={<CloudFog aria-hidden className="size-9" />} label="I'm lost" value={latest?.lost ?? null} color="var(--tag-confusion)" />
+            <Gauge2 icon={<Gauge aria-hidden className="size-9" />} label="Too fast" value={latest?.fast ?? null} color="var(--tag-concern)" />
+          </div>
+        )}
         <div className="space-y-2 text-[32px]">
           <p data-testid="live-next" className="tabular">
             {done
@@ -117,12 +134,20 @@ export function LiveBoard({ view, now, joinUrl, corner }: { view: HostView; now:
                 ? "Session ended. No more updates."
                 : "Updates finished: the privacy budget for this session is used up."
               : now >= live.nextReleaseAt
-                ? "Next update when at least 3 taps have arrived"
+                ? live.reporting
+                  ? "Next update when at least 3 phones have reported"
+                  : "Next update when at least 3 taps have arrived"
                 : `Next update in ${formatClock(live.nextReleaseAt - now)}`}
           </p>
           <p className="text-2xl text-fg-muted tabular">
-            Update {live.releases.length} · {live.releasesLeft} left{live.ldp ? " · large class: answers are scrambled on each phone" : ""}
+            Update {updates} · {live.releasesLeft} left{live.ldp ? " · large class: answers are scrambled on each phone" : ""}
+            {live.tally === "two-server" ? " · counted by two servers; neither saw a single tap" : ""}
           </p>
+          {live.failedWindows > 0 && (
+            <p className="text-2xl text-fg-muted" data-testid="failed-windows">
+              Server B didn&apos;t answer for {live.failedWindows === 1 ? "one update" : "some updates"}; those were skipped.
+            </p>
+          )}
           <NoiseNote className="!text-xl" />
         </div>
         <div className="flex flex-wrap items-center gap-8">
