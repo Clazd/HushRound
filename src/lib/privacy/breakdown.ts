@@ -61,14 +61,19 @@ export interface BreakdownOptions {
 }
 
 function passes(g: GroupInput, overall: number[], noisySize: number, o: Required<Omit<BreakdownOptions, "noise">>): boolean {
-  return noisySize >= o.k && distinctLevels(g.counts) >= o.l && orderedEmd(dist(g.counts), overall) <= o.t;
+  return total(g.counts) >= o.k && noisySize >= o.k && distinctLevels(g.counts) >= o.l && orderedEmd(dist(g.counts), overall) <= o.t;
 }
 
 /**
- * Decide what can be shown. The k check uses the NOISY size. l-diversity and
- * t-closeness are syntactic guarantees about the real group, so, like the
- * k-threshold on comments, they are checked on the true distribution; the
- * only thing that decision reveals is "too small or too uniform".
+ * Decide what can be shown. k-anonymity needs a REAL anonymity set, so a
+ * group must have at least k people (true count, like the k-threshold on
+ * comments) and its displayed size must not be suppressed (noisy count, F8).
+ * l-diversity and t-closeness are syntactic guarantees about the real group,
+ * so they are checked on the true distribution too. The only thing the
+ * decision reveals is "too small or too uniform".
+ *
+ * (Until the §13 evaluation, k was checked on the noisy size only, which let
+ * about 4% of 2–3-person groups through when noise pushed them over k.)
  */
 export function safeBreakdown(question: string, options: string[], perOption: SentimentCounts[], opts: BreakdownOptions): BreakdownView {
   const o = { k: opts.k ?? CONFIG.breakdown.k, l: opts.l ?? CONFIG.breakdown.l, t: opts.t ?? CONFIG.breakdown.t };

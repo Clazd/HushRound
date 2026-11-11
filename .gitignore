@@ -9,3 +9,6 @@ next-env.d.ts
 .env
 .env.local
 .DS_Store
+
+# §13 evaluation: real writing samples stay off the repository
+eval/data/

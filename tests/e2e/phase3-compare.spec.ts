@@ -47,3 +47,17 @@ test("SP13: two professors learn only the topics both sections struggled with", 
   await expect(page.getByTestId("compare-deleted")).toBeVisible();
   await other.close();
 });
+
+test("SP14: the Privacy Lab benchmark runs in the browser and sends nothing", async ({ page, context, baseURL }) => {
+  test.setTimeout(120_000);
+  const urls: string[] = [];
+  recordRequests(context, urls);
+  await page.goto("/");
+  await page.getByTestId("link-lab").click();
+  const before = urls.length;
+  await page.getByTestId("run-bench").click();
+  await expect(page.getByTestId("bench-table")).toContainText("Section compare", { timeout: 90_000 });
+  await expect(page.getByTestId("bench-table")).not.toContainText(/\bno\b/);
+  expect(urls.slice(before).filter((u) => u.includes("/api/"))).toEqual([]);
+  expect(thirdParty(urls, baseURL!)).toEqual([]);
+});

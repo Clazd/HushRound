@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" width="760" height="440" role="img" aria-label="Rating averages need ε ≥ 0.5 in small classes" font-family="Inter, Helvetica, Arial, sans-serif">
+<rect width="760" height="440" fill="#fcfcfb"/>
+<text x="72" y="30" font-size="17" font-weight="600" fill="#0b0b0b">Rating averages need ε ≥ 0.5 in small classes</text>
+<text x="72" y="50" font-size="12" fill="#52514e">Mean absolute error of a 1–5 average (sensitivity 4), 4000 trials per point</text>
+<circle cx="77" cy="70" r="5" fill="#2a78d6"/>
+<text x="87" y="74" font-size="12" fill="#0b0b0b">20 students</text>
+<circle cx="178" cy="70" r="5" fill="#eb6834"/>
+<text x="188" y="74" font-size="12" fill="#0b0b0b">40 students</text>
+<circle cx="279" cy="70" r="5" fill="#1baf7a"/>
+<text x="289" y="74" font-size="12" fill="#0b0b0b">100 students</text>
+<line x1="72" x2="610" y1="376" y2="376" stroke="#e6e5e1" stroke-width="1"/>
+<text x="64" y="380" font-size="11" text-anchor="end" fill="#52514e">0</text>
+<line x1="72" x2="610" y1="305" y2="305" stroke="#e6e5e1" stroke-width="1"/>
+<text x="64" y="309" font-size="11" text-anchor="end" fill="#52514e">0.5</text>
+<line x1="72" x2="610" y1="234" y2="234" stroke="#e6e5e1" stroke-width="1"/>
+<text x="64" y="238" font-size="11" text-anchor="end" fill="#52514e">1</text>
+<line x1="72" x2="610" y1="163" y2="163" stroke="#e6e5e1" stroke-width="1"/>
+<text x="64" y="167" font-size="11" text-anchor="end" fill="#52514e">1.5</text>
+<line x1="72" x2="610" y1="92" y2="92" stroke="#e6e5e1" stroke-width="1"/>
+<text x="64" y="96" font-size="11" text-anchor="end" fill="#52514e">2</text>
+<line x1="72" x2="610" y1="376" y2="376" stroke="#b9b8b2" stroke-width="1"/>
+<text x="72" y="394" font-size="11" text-anchor="middle" fill="#52514e">0.1</text>
+<text x="236.55556396014867" y="394" font-size="11" text-anchor="middle" fill="#52514e">0.25</text>
+<text x="361.0370426400991" y="394" font-size="11" text-anchor="middle" fill="#52514e">0.5</text>
+<text x="485.5185213200495" y="394" font-size="11" text-anchor="middle" fill="#52514e">1</text>
+<text x="610" y="394" font-size="11" text-anchor="middle" fill="#52514e">2</text>
+<text x="341" y="424" font-size="12" text-anchor="middle" fill="#52514e">ε per criterion (log scale)</text>
+<text transform="translate(18 234) rotate(-90)" font-size="12" text-anchor="middle" fill="#52514e">Mean absolute error (points on 1–5)</text>
+<polyline fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="72.0,197.1 236.6,269.1 361.0,319.5 485.5,347.9 610.0,362.4"/>
+<circle cx="72.0" cy="197.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>20 students: ε per criterion (log scale) 0.1 → 1.26</title></circle>
+<circle cx="236.6" cy="269.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>20 students: ε per criterion (log scale) 0.25 → 0.75</title></circle>
+<circle cx="361.0" cy="319.5" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>20 students: ε per criterion (log scale) 0.5 → 0.4</title></circle>
+<circle cx="485.5" cy="347.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>20 students: ε per criterion (log scale) 1 → 0.2</title></circle>
+<circle cx="610.0" cy="362.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"><title>20 students: ε per criterion (log scale) 2 → 0.1</title></circle>
+<polyline fill="none" stroke="#eb6834" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="72.0,251.2 236.6,320.3 361.0,347.4 485.5,362.3 610.0,370.2"/>
+<circle cx="72.0" cy="251.2" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>40 students: ε per criterion (log scale) 0.1 → 0.88</title></circle>
+<circle cx="236.6" cy="320.3" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>40 students: ε per criterion (log scale) 0.25 → 0.39</title></circle>
+<circle cx="361.0" cy="347.4" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>40 students: ε per criterion (log scale) 0.5 → 0.2</title></circle>
+<circle cx="485.5" cy="362.3" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>40 students: ε per criterion (log scale) 1 → 0.1</title></circle>
+<circle cx="610.0" cy="370.2" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"><title>40 students: ε per criterion (log scale) 2 → 0.04</title></circle>
+<polyline fill="none" stroke="#1baf7a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="72.0,320.3 236.6,353.7 361.0,365.4 485.5,371.7 610.0,374.8"/>
+<circle cx="72.0" cy="320.3" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>100 students: ε per criterion (log scale) 0.1 → 0.39</title></circle>
+<circle cx="236.6" cy="353.7" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>100 students: ε per criterion (log scale) 0.25 → 0.16</title></circle>
+<circle cx="361.0" cy="365.4" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>100 students: ε per criterion (log scale) 0.5 → 0.07</title></circle>
+<circle cx="485.5" cy="371.7" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>100 students: ε per criterion (log scale) 1 → 0.03</title></circle>
+<circle cx="610.0" cy="374.8" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"><title>100 students: ε per criterion (log scale) 2 → 0.01</title></circle>
+<text x="620" y="366.4" font-size="12" fill="#0b0b0b">20 students</text>
+<text x="620" y="381.4" font-size="12" fill="#0b0b0b">40 students</text>
+<text x="620" y="396.4" font-size="12" fill="#0b0b0b">100 students</text>
+</svg>
