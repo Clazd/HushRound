@@ -301,3 +301,13 @@ describe("SP11 + SP12 in a live session", () => {
     await expect(createSession({ mode: "live", liveTally: "alert" }, Date.now(), store, {})).rejects.toThrow(/Server B/);
   });
 });
+
+describe("one server by default (owner's decision)", () => {
+  it("offers the two-server options only when a Server B is configured", async () => {
+    const { GET } = await import("@/app/api/features/route");
+    setServerB(null);
+    expect(await (await GET()).json()).toEqual({ twoServer: false });
+    setServerB(inProcessB(new MemoryStore()));
+    expect(await (await GET()).json()).toEqual({ twoServer: true });
+  });
+});

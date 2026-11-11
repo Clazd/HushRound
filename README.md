@@ -80,6 +80,8 @@ Live signals → **What students can do → Class Gate: ask and vote**.
 
 ### Running the two-server demo (F18, F19)
 
+**Owner's decision (plan §16, items 3 and 6): real deployments use ONE server.** The two-server options appear in setup only when `HUSHROUND_SERVER_B_URL` and `HUSHROUND_AB_SECRET` are set. Two servers protect students from the operator too, but only when Server B is run by someone independent (for example university IT); run by the same person, they add nothing. They stay in the code for the course comparison and for a later partner.
+
 Server B is a **second deployment of this same app** with its own secret and its own store:
 
 ```bash

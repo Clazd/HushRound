@@ -32,6 +32,11 @@ export default function Setup() {
   const [alertPercent, setAlertPercent] = useState<number>(CONFIG.twoServer.defaultAlertPercent);
   const [stage, setStage] = useState<string | null>(null);
   const [gate, setGate] = useState(false);
+  // The two-server options only appear when this deployment has a Server B (owner's decision: one server by default).
+  const [twoServer, setTwoServer] = useState(false);
+  useEffect(() => {
+    void api<{ twoServer: boolean }>("/api/features").then((r) => r.ok && setTwoServer(r.data.twoServer));
+  }, []);
   const [label, setLabel] = useState("");
   const [always, setAlways] = useState(false);
   const [ctxQuestion, setCtxQuestion] = useState("");
@@ -267,7 +272,7 @@ export default function Setup() {
             <ChevronDown aria-hidden className="size-4" /> More options
           </summary>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {mode === "live" && !gate && (
+            {mode === "live" && !gate && twoServer && (
               <fieldset className="sm:col-span-2">
                 <legend className="font-medium">How taps are counted (Privacy Lab)</legend>
                 <div className="mt-2 grid gap-2" role="radiogroup">
