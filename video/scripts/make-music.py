@@ -2,8 +2,8 @@
 Original score for the HushRound demo, synthesised from scratch (no samples,
 no licences). Cue points follow the scene table in src/theme.ts.
 
-  python3 scripts/make-music.py   ->  public/music.wav  (53 s, 44.1 kHz stereo)
-  ffmpeg -i public/music.wav -b:a 192k public/music.mp3   (the video uses the mp3)
+  python3 scripts/make-music.py   ->  public/music.wav + public/sfx.wav  (53 s, 44.1 kHz stereo)
+  ffmpeg -i public/music.wav -b:a 192k public/music.mp3   (the video uses the mp3s; same for sfx)
 
 Story:
   0-10 s   a quiet room: low B minor drone, a slow heartbeat, a thin shimmer
@@ -26,21 +26,25 @@ rng = np.random.default_rng(7)
 
 L = np.zeros(N)
 R = np.zeros(N)
+# Sound effects get their own track (public/sfx.mp3) so they are not ducked under the voice.
+SL = np.zeros(N)
+SR_ = np.zeros(N)
 
 
 def midi(m: float) -> float:
     return 440.0 * 2 ** ((m - 69) / 12)
 
 
-def add(sig: np.ndarray, start: float, gain: float = 1.0, pan: float = 0.0) -> None:
-    i = int(start * SR)
+def add(sig: np.ndarray, start: float, gain: float = 1.0, pan: float = 0.0, bus: str = "music") -> None:
+    i = int(max(0.0, start) * SR)
     if i >= N:
         return
     sig = sig[: N - i]
     left = np.cos((pan + 1) * np.pi / 4)
     right = np.sin((pan + 1) * np.pi / 4)
-    L[i : i + len(sig)] += sig * gain * left
-    R[i : i + len(sig)] += sig * gain * right
+    bl, br = (L, R) if bus == "music" else (SL, SR_)
+    bl[i : i + len(sig)] += sig * gain * left
+    br[i : i + len(sig)] += sig * gain * right
 
 
 def t_axis(dur: float) -> np.ndarray:
@@ -79,28 +83,28 @@ def pluck(m, start, gain=0.12, pan=0.0, decay=5.0):
     add(sig, start, gain, pan)
 
 
-def bell(m, start, gain=0.1, pan=0.0):
+def bell(m, start, gain=0.1, pan=0.0, bus="music"):
     t = t_axis(4.0)
     f = midi(m)
     sig = sum(a * np.sin(2 * np.pi * f * p * t) * np.exp(-t * d) for p, a, d in [(1, 1, 1.1), (2.76, 0.45, 2.2), (5.4, 0.25, 3.5), (8.93, 0.1, 5)])
     sig *= adsr(len(t), 0.003, 0.3)
-    add(sig, start, gain, pan)
+    add(sig, start, gain, pan, bus)
 
 
-def kick(start, gain=0.5):
+def kick(start, gain=0.5, bus="music"):
     t = t_axis(0.5)
     freq = 45 + 75 * np.exp(-t * 28)
     sig = np.sin(2 * np.pi * np.cumsum(freq) / SR) * np.exp(-t * 9)
-    add(sig, start, gain)
+    add(sig, start, gain, 0.0, bus)
 
 
-def thump(start, gain=0.35):
+def thump(start, gain=0.35, bus="music"):
     """A soft heartbeat: two low, round knocks."""
     for off, g in ((0, 1.0), (0.24, 0.6)):
         t = t_axis(0.4)
         freq = 40 + 30 * np.exp(-t * 20)
         sig = np.sin(2 * np.pi * np.cumsum(freq) / SR) * np.exp(-t * 12)
-        add(sig, start + off, gain * g)
+        add(sig, start + off, gain * g, 0.0, bus)
 
 
 def lowpass(x: np.ndarray, cutoff: np.ndarray) -> np.ndarray:
@@ -121,21 +125,28 @@ def hat(start, gain=0.05, pan=0.3):
     add(hp * np.exp(-np.arange(n) / SR * 60), start, gain, pan)
 
 
-def whoosh(start, dur=1.2, gain=0.22, rising=True):
+def whoosh(start, dur=1.2, gain=0.22, rising=True, bus="music"):
     n = int(dur * SR)
     noise = rng.standard_normal(n)
     p = np.linspace(0, 1, n)
     cut = 300 + 5000 * (p if rising else 1 - p) ** 2
     sig = lowpass(noise, cut) * np.sin(np.pi * p) ** 2
-    add(sig, start, gain, pan=-0.4)
-    add(sig[::-1] * 0.6, start, gain, pan=0.4)
+    add(sig, start, gain, -0.4, bus)
+    add(sig[::-1] * 0.6, start, gain, 0.4, bus)
 
 
-def boom(start, gain=0.6):
+def blip(start, f0, f1, dur=0.35, gain=0.1, bus="sfx"):
+    """A short pitch slide, e.g. a question that gives up."""
+    t = t_axis(dur)
+    freq = f0 * (f1 / f0) ** (t / dur)
+    add(np.sin(2 * np.pi * np.cumsum(freq) / SR) * adsr(len(t), 0.01, dur * 0.6), start, gain, 0.0, bus)
+
+
+def boom(start, gain=0.6, bus="music"):
     t = t_axis(2.5)
     freq = 38 + 50 * np.exp(-t * 10)
     sig = np.sin(2 * np.pi * np.cumsum(freq) / SR) * np.exp(-t * 2.2)
-    add(sig, start, gain)
+    add(sig, start, gain, 0.0, bus)
 
 
 # ------------------------------------------------------------------ the score
@@ -147,7 +158,7 @@ pad([35, 42, 47], 0, C2 + 1.5, gain=0.16, attack=3, release=2, bright=3)
 for k in range(int(C2 / 1.6)):
     thump(0.8 + k * 1.6, gain=0.18 if k < 4 else 0.24)
 pad([78, 83], C1 - 0.5, C2 - C1 + 1, gain=0.035, attack=2, release=1.5, bright=1)
-whoosh(C1 + 1.6, dur=2.2, gain=0.08)
+
 
 # 3-4. The voice (13-31 s): Bm G D A, an arpeggio that climbs as the students gather.
 prog = [[47, 50, 54], [43, 47, 50], [50, 54, 57], [45, 49, 52]]
@@ -165,10 +176,7 @@ while t0 + i * bar < C4 - 0.3:
     i += 1
 for k, (m, s) in enumerate([(78, C3 + 2.1), (81, C3 + 2.45), (83, C3 + 2.8)]):  # three named voices
     bell(m, s, gain=0.05, pan=(-0.5, 0, 0.5)[k])
-whoosh(C4 - 2.0, dur=2.0, gain=0.2)
-
-# 5. The logo (31 s): boom, warm D major, a chime.
-boom(C4, gain=0.55)
+# 5. The logo: warm D major, a chime (the boom is on the effects track).
 pad([38, 50, 54, 57, 62, 66], C4, C5 - C4 + 1.5, gain=0.22, attack=0.15, release=1.4, bright=5)
 bell(86, C4 + 0.05, gain=0.12)
 bell(81, C4 + 0.6, gain=0.06, pan=0.4)
@@ -188,8 +196,6 @@ while s < C8 - 0.2:
         pluck(ch[p] + 24, s + j * BEAT / 2, gain=0.045, pan=-0.3 if j % 2 else 0.3, decay=7)
     s += bar
     i += 1
-for cue in (C5, C6, C7):
-    whoosh(cue - 0.7, dur=1.0, gain=0.16)
 for cue, m in ((C5 + 4.0, 81), (C6 + 2.6, 83), (C7 + 3.6, 86)):  # each mode's "arrival"
     bell(m, cue, gain=0.07)
 
@@ -200,6 +206,31 @@ bell(90, C8 + 0.9, gain=0.05, pan=0.4)
 bell(74, C8 + 1.6, gain=0.05, pan=-0.4)
 bell(86, C8 + 3.55, gain=0.08)  # "HushRound"
 bell(93, C8 + 6.0, gain=0.06)  # "stay unseen"
+
+# ------------------------------------------------------------------ effects (own track)
+FPS = 30
+def fr(scene_start: float, frame: int) -> float:
+    return scene_start + frame / FPS
+
+whoosh(0.0, dur=1.75, gain=0.45, bus="sfx")                      # flying into the round
+boom(fr(C0, 46), gain=0.35, bus="sfx")                          # through the portal
+bell(93, fr(C0, 47), gain=0.05, bus="sfx")
+blip(fr(C0, 140), 880, 330, dur=0.5, gain=0.08)                # the question gives up
+whoosh(fr(C1, 54), dur=0.5, gain=0.35, bus="sfx")              # 30 heads turn around
+boom(fr(C1, 100), gain=0.55, bus="sfx")                         # At once
+kick(fr(C1, 100), gain=0.35, bus="sfx")
+whoosh(fr(C1, 106), dur=1.0, gain=0.28, rising=False, bus="sfx")  # pulled back out
+thump(fr(C2, 40), gain=0.3, bus="sfx")                          # the class becomes one
+whoosh(fr(C2, 60), dur=0.9, gain=0.14, bus="sfx")               # the professor's beam
+bell(86, fr(C2, 74), gain=0.05, bus="sfx")
+whoosh(fr(C3, 0), dur=0.9, gain=0.18, bus="sfx")                # leaning into the gap
+bell(91, fr(C3, 204), gain=0.08, bus="sfx")                     # one voice arrives
+boom(fr(C3, 203), gain=0.25, bus="sfx")
+boom(C4, gain=0.6, bus="sfx")                                   # the logo
+for cue in (C5, C6, C7, C8):                                    # diving through the round
+    whoosh(cue - 0.62, dur=1.15, gain=0.32, bus="sfx")
+for k in (128, 158, 179):                                       # Scan. Speak. Stay unseen
+    kick(fr(C8, k), gain=0.32, bus="sfx")
 
 # ------------------------------------------------------------------ space and master
 def reverb(x: np.ndarray, seed: int) -> np.ndarray:
@@ -220,11 +251,18 @@ L, R = L * fade, R * fade
 peak = max(np.max(np.abs(L)), np.max(np.abs(R)))
 L, R = np.tanh(L / peak * 1.1) * 0.89, np.tanh(R / peak * 1.1) * 0.89
 
-out = Path(__file__).resolve().parent.parent / "public" / "music.wav"
-pcm = (np.stack([L, R], axis=1) * 32767).astype(np.int16)
-with wave.open(str(out), "wb") as w:
-    w.setnchannels(2)
-    w.setsampwidth(2)
-    w.setframerate(SR)
-    w.writeframes(pcm.tobytes())
-print(f"wrote {out} ({LENGTH:.0f} s)")
+def write(name: str, left: np.ndarray, right: np.ndarray) -> None:
+    out = Path(__file__).resolve().parent.parent / "public" / name
+    pcm = (np.stack([left, right], axis=1) * 32767).astype(np.int16)
+    with wave.open(str(out), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(pcm.tobytes())
+    print(f"wrote {out} ({LENGTH:.0f} s)")
+
+
+write("music.wav", L, R)
+SL, SR_ = SL + reverb(SL, 3) * 0.6, SR_ + reverb(SR_, 4) * 0.6
+speak = max(np.max(np.abs(SL)), np.max(np.abs(SR_)))
+write("sfx.wav", np.tanh(SL / speak * 1.05) * 0.85, np.tanh(SR_ / speak * 1.05) * 0.85)

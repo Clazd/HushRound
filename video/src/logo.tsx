@@ -59,11 +59,11 @@ export function at(frame: number, input: number[], output: number[], easing: (t:
  * A full-frame SVG whose children draw in logo units: the 64-unit logo is
  * centred at (cx, cy) and `size` pixels wide.
  */
-export const Stage: React.FC<{ cx: number; cy: number; size: number; children: React.ReactNode }> = ({ cx, cy, size, children }) => {
+export const Stage: React.FC<{ cx: number; cy: number; size: number; rotate?: number; children: React.ReactNode }> = ({ cx, cy, size, rotate = 0, children }) => {
   const s = size / 64;
   return (
     <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
-      <g transform={`translate(${cx - 32 * s} ${cy - 32 * s}) scale(${s})`}>{children}</g>
+      <g transform={`translate(${cx - 32 * s} ${cy - 32 * s}) scale(${s}) rotate(${rotate} 32 32)`}>{children}</g>
     </svg>
   );
 };

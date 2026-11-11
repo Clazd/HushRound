@@ -2,7 +2,8 @@ import React from "react";
 import { Audio } from "@remotion/media";
 import { AbsoluteFill, Series, interpolate, staticFile } from "remotion";
 import { AfterClass, LiveQuestions, LogoReveal, Outro, Presentations } from "./scenes/Brand";
-import { Seen, Silence, TheVoice, TwoPeople } from "./scenes/Story";
+import { Seen, Silence } from "./scenes/Opening";
+import { TheVoice, TwoPeople } from "./scenes/Story";
 import { SCENES, TOTAL, VO_OFFSET } from "./theme";
 
 /** Where the voice ends (50.7 s of speech). */
@@ -55,6 +56,8 @@ export const Demo: React.FC<DemoProps> = ({ withVoiceover }) => (
           : 0.9 * interpolate(f, [0, 20, TOTAL - 40, TOTAL], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
       }
     />
+    {/* Effects (fly-in, heads turning, dives…), kept apart so they are not ducked. */}
+    <Audio src={staticFile("sfx.mp3")} volume={0.8} />
     {withVoiceover && <Audio src={staticFile("voiceover.mp3")} from={VO_OFFSET} />}
   </AbsoluteFill>
 );

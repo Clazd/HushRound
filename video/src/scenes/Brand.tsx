@@ -1,52 +1,73 @@
 import React from "react";
 import { AbsoluteFill, Easing, interpolate, random, useCurrentFrame } from "remotion";
-import { Backdrop, ModePanel } from "../common";
+import { Backdrop, Dive, ModePanel } from "../common";
 import { Logo, Round, STEM_L, STEM_R, Stage, Stems, Wave, at, voiceFactor } from "../logo";
 import { C, FONT, SCENES } from "../theme";
 
 const ease = Easing.bezier(0.16, 1, 0.3, 1);
 
-/** 5. Everything settles into the mark. The wave starts to talk. */
+/** Soft light rays turning behind the mark. */
+const Rays: React.FC<{ cx: number; cy: number; opacity: number; spin: number }> = ({ cx, cy, opacity, spin }) => (
+  <AbsoluteFill
+    style={{
+      opacity,
+      background: `repeating-conic-gradient(from ${spin}deg at ${cx}px ${cy}px, rgba(245,181,68,0.16) 0deg 7deg, transparent 7deg 22deg)`,
+      maskImage: `radial-gradient(circle at ${cx}px ${cy}px, black 0%, transparent 62%)`,
+      WebkitMaskImage: `radial-gradient(circle at ${cx}px ${cy}px, black 0%, transparent 62%)`,
+    }}
+  />
+);
+
+/** 5. Everything settles into the mark with a shockwave. The wave starts to talk. */
 export const LogoReveal: React.FC = () => {
   const f = useCurrentFrame();
-  const cy = at(f, [0, 26], [470, 400]);
-  const size = at(f, [0, 26], [640, 500]);
+  const end = SCENES.logo;
+  const cy = at(f, [0, 22], [470, 400], Easing.out(Easing.cubic));
+  const size = at(f, [0, 10, 26], [640, 540, 500], Easing.out(Easing.back(2)));
+  const wave = at(f, [2, 30], [0, 1], Easing.out(Easing.cubic));
   return (
     <AbsoluteFill>
       <Backdrop />
-      <Stage cx={960} cy={cy} size={size}>
-        <Round />
-        <Stems />
-        <Wave f={f < 8 ? 1 : voiceFactor(f - 8, "reveal")} />
-      </Stage>
-      <AbsoluteFill style={{ alignItems: "center", fontFamily: FONT }}>
-        <div
-          style={{
-            position: "absolute",
-            top: 700,
-            fontSize: 150,
-            fontWeight: 800,
-            color: C.text,
-            letterSpacing: "-0.03em",
-            opacity: interpolate(f, [14, 34], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease }),
-            translate: `0px ${interpolate(f, [14, 38], [30, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease })}px`,
-          }}
-        >
-          HushRound
-        </div>
-        <div
-          style={{
-            position: "absolute",
-            top: 890,
-            fontSize: 60,
-            fontWeight: 400,
-            color: C.muted,
-            opacity: interpolate(f, [54, 74], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease }),
-          }}
-        >
-          Say it straight. Stay unseen
-        </div>
-      </AbsoluteFill>
+      <Dive cx={960} cy={400} total={end} outFrames={16}>
+        <Rays cx={960} cy={cy} opacity={at(f, [4, 30], [0, 1])} spin={f * 0.6} />
+        <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
+          <circle cx={960} cy={cy} r={250 + wave * 650} fill="none" stroke={C.amber} strokeWidth={10 * (1 - wave)} opacity={(1 - wave) * 0.8} />
+        </svg>
+        <Stage cx={960} cy={cy} size={size}>
+          <Round />
+          <Stems />
+          <Wave f={f < 8 ? 1 : voiceFactor(f - 8, "reveal")} />
+        </Stage>
+        <AbsoluteFill style={{ alignItems: "center", fontFamily: FONT }}>
+          <div style={{ position: "absolute", top: 690, display: "flex", fontSize: 150, fontWeight: 800, color: C.text, letterSpacing: "-0.03em" }}>
+            {"HushRound".split("").map((ch, i) => (
+              <span
+                key={i}
+                style={{
+                  display: "inline-block",
+                  opacity: interpolate(f, [12 + i * 2, 22 + i * 2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
+                  translate: `0px ${interpolate(f, [12 + i * 2, 30 + i * 2], [60, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.back(2.2)) })}px`,
+                }}
+              >
+                {ch}
+              </span>
+            ))}
+          </div>
+          <div
+            style={{
+              position: "absolute",
+              top: 890,
+              fontSize: 60,
+              fontWeight: 400,
+              color: C.muted,
+              opacity: interpolate(f, [54, 70], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease }),
+              translate: `0px ${interpolate(f, [54, 74], [24, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease })}px`,
+            }}
+          >
+            Say it straight. Stay unseen
+          </div>
+        </AbsoluteFill>
+      </Dive>
     </AbsoluteFill>
   );
 };
@@ -63,7 +84,8 @@ export const LiveQuestions: React.FC = () => {
   return (
     <AbsoluteFill>
       <Backdrop />
-      <Stage cx={LOGO_X} cy={LOGO_Y} size={LOGO_SIZE}>
+      <Dive cx={LOGO_X} cy={LOGO_Y} total={SCENES.live} inFrames={16} outFrames={16}>
+      <Stage cx={LOGO_X} cy={LOGO_Y} size={LOGO_SIZE * at(f, [0, SCENES.live], [1, 1.06], (x) => x)}>
         <Round />
         <Stems />
         {/* The class's line: only questions with enough agreement cross it. */}
@@ -111,6 +133,7 @@ export const LiveQuestions: React.FC = () => {
         />
       </Stage>
       <ModePanel when="During class" title="Live questions" text="Only what the class agrees on reaches the screen." end={SCENES.live} />
+      </Dive>
     </AbsoluteFill>
   );
 };
@@ -123,7 +146,8 @@ export const AfterClass: React.FC = () => {
   return (
     <AbsoluteFill>
       <Backdrop />
-      <Stage cx={LOGO_X} cy={LOGO_Y} size={LOGO_SIZE}>
+      <Dive cx={LOGO_X} cy={LOGO_Y} total={SCENES.after} inFrames={16} outFrames={16}>
+      <Stage cx={LOGO_X} cy={LOGO_Y} size={LOGO_SIZE * at(f, [0, SCENES.after], [1, 1.06], (x) => x)}>
         <Round />
         <Stems />
         {Array.from({ length: n }, (_, i) => {
@@ -162,6 +186,7 @@ export const AfterClass: React.FC = () => {
         <circle cx={41} cy={32} r={at(f, [86, 110], [0, 16])} fill="none" stroke={C.amber} strokeWidth={0.4} opacity={at(f, [86, 110], [0.9, 0])} />
       </Stage>
       <ModePanel when="End of a lecture" title="After class" text="Every comment appears at the same moment." end={SCENES.after} />
+      </Dive>
     </AbsoluteFill>
   );
 };
@@ -186,7 +211,8 @@ export const Presentations: React.FC = () => {
   return (
     <AbsoluteFill>
       <Backdrop />
-      <Stage cx={LOGO_X} cy={LOGO_Y} size={LOGO_SIZE}>
+      <Dive cx={LOGO_X} cy={LOGO_Y} total={SCENES.present} inFrames={16} outFrames={16}>
+      <Stage cx={LOGO_X} cy={LOGO_Y} size={LOGO_SIZE * at(f, [0, SCENES.present], [1, 1.06], (x) => x)}>
         <Round />
         <Stems />
         {/* The presenter. */}
@@ -237,6 +263,7 @@ export const Presentations: React.FC = () => {
         />
       </Stage>
       <ModePanel when="Presentation day" title="Presentations" text="Only the presenter sees their feedback." end={SCENES.present} />
+      </Dive>
     </AbsoluteFill>
   );
 };
@@ -249,38 +276,48 @@ export const Outro: React.FC = () => {
   const f = useCurrentFrame();
   const end = SCENES.outro;
   const out = interpolate(f, [end - 34, end], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  // Words land with a small overshoot, like they're said with conviction.
+  const punch = (d: number) => ({
+    display: "inline-block",
+    opacity: interpolate(f, [d, d + 6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
+    scale: String(interpolate(f, [d, d + 14], [1.6, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.back(2)) })),
+  });
   const show = (d: number) => ({
     opacity: interpolate(f, [d, d + 14], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease }),
     translate: `0px ${interpolate(f, [d, d + 18], [20, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease })}px`,
   });
   // The mark answers its own name.
-  const pop = at(f, [0, 30], [460, 520], Easing.out(Easing.back(1.5))) * at(f, [100, 108, 124], [1, 1.08, 1]);
+  const size = 520 * at(f, [100, 108, 124], [1, 1.1, 1], Easing.out(Easing.back(2)));
   return (
     <AbsoluteFill style={{ opacity: out }}>
       <Backdrop />
-      <Stage cx={960} cy={380} size={pop}>
-        <Logo frame={f} seed="outro" />
-      </Stage>
-      <AbsoluteFill style={{ alignItems: "center", fontFamily: FONT }}>
-        <div
-          style={{
-            position: "absolute",
-            top: 700,
-            fontSize: 84,
-            fontWeight: 700,
-            color: C.text,
-            opacity: interpolate(f, [6, 20, 90, 102], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
-          }}
-        >
-          Honest feedback, from every seat
-        </div>
-        <div style={{ position: "absolute", top: 680, display: "flex", gap: 36, fontSize: 132, fontWeight: 800, color: C.text, letterSpacing: "-0.03em" }}>
-          <span style={show(127)}>Scan.</span>
-          <span style={show(157)}>Speak.</span>
-          <span style={show(178)}>Stay unseen</span>
-        </div>
-        <div style={{ position: "absolute", top: 870, fontSize: 52, fontWeight: 700, color: C.amber, ...show(196) }}>hush-round.vercel.app</div>
-      </AbsoluteFill>
+      <Dive cx={960} cy={380} total={end} inFrames={18}>
+        <Rays cx={960} cy={380} opacity={at(f, [10, 40], [0, 0.8])} spin={f * 0.5} />
+        <Stage cx={960} cy={380} size={size}>
+          <Logo frame={f} seed="outro" />
+        </Stage>
+        <AbsoluteFill style={{ alignItems: "center", fontFamily: FONT }}>
+          <div
+            style={{
+              position: "absolute",
+              top: 700,
+              fontSize: 84,
+              fontWeight: 700,
+              color: C.text,
+              opacity: interpolate(f, [12, 26, 90, 102], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
+              translate: `0px ${interpolate(f, [12, 30], [24, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease })}px`,
+            }}
+          >
+            Honest feedback, from every seat
+          </div>
+          <div style={{ position: "absolute", top: 680, display: "flex", gap: 36, fontSize: 132, fontWeight: 800, color: C.text, letterSpacing: "-0.03em" }}>
+            <span style={punch(128)}>Scan.</span>
+            <span style={punch(158)}>Speak.</span>
+            <span style={{ ...punch(179), color: C.amber }}>Stay unseen</span>
+          </div>
+          <div style={{ position: "absolute", top: 870, fontSize: 52, fontWeight: 700, color: C.muted, ...show(198) }}>hush-round.vercel.app</div>
+        </AbsoluteFill>
+      </Dive>
     </AbsoluteFill>
   );
 };

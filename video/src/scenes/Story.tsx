@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, Easing, random, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Easing, interpolate, random, useCurrentFrame } from "remotion";
 import { ASKER, Backdrop, Caption, SEATS } from "../common";
 import { Round, STEM_L, STEM_R, Stage, Stems, Wave, at, sinePath } from "../logo";
 import { C, FONT, SCENES } from "../theme";
@@ -8,81 +8,6 @@ const CX = 960;
 const CY = 470;
 const SIZE = 640;
 
-const Seat: React.FC<{ x: number; y: number; r?: number; fill?: string; opacity?: number }> = ({ x, y, r = 1.35, fill = C.muted, opacity = 1 }) => (
-  <circle cx={x} cy={y} r={r} fill={fill} opacity={opacity} />
-);
-
-/** 1. A class: a round fills with seats. One student has a question, and swallows it. */
-export const Silence: React.FC = () => {
-  const f = useCurrentFrame();
-  const asker = SEATS[ASKER];
-  const lit = at(f, [84, 96, 138, 156], [0, 1, 1, 0]);
-  const tryWave = at(f, [92, 110, 126, 146], [0, 1, 1, 0]);
-  return (
-    <AbsoluteFill>
-      <Backdrop />
-      <Stage cx={CX} cy={CY} size={SIZE}>
-        <Round draw={at(f, [0, 40], [0, 1])} opacity={at(f, [20, 56], [0, 1])} />
-        {SEATS.map((s, i) => {
-          const t = 24 + random(`seat${i}`) * 40;
-          return <Seat key={i} x={s.x} y={s.y} opacity={at(f, [t, t + 14], [0, 0.85])} r={1.35 * at(f, [t, t + 14], [0.4, 1], Easing.out(Easing.back(2)))} />;
-        })}
-        <Seat x={asker.x} y={asker.y} fill={C.amber} opacity={lit} r={1.35 + 0.5 * lit} />
-        {/* The question tries to rise, then shrinks back. */}
-        <path
-          d={sinePath(asker.x - 3, asker.y - 4 - 2 * tryWave, 6, 1.1 * tryWave, f / 3, 1.5)}
-          fill="none"
-          stroke={C.amber}
-          strokeWidth={0.8}
-          strokeLinecap="round"
-          opacity={tryWave}
-        />
-      </Stage>
-      <Caption from={100} to={SCENES.silence}>The one question nobody asks</Caption>
-    </AbsoluteFill>
-  );
-};
-
-/** 2. A spotlight sweeps the room; the student who almost spoke shrinks away from it. */
-export const Seen: React.FC = () => {
-  const f = useCurrentFrame();
-  const asker = SEATS[ASKER];
-  const sx = at(f, [0, 34, 48], [8, 46, asker.x]);
-  const sy = at(f, [0, 34, 48], [26, 40, asker.y]);
-  const found = at(f, [48, 60], [0, 1]);
-  const shrink = at(f, [98, 124], [1, 0.45]);
-  return (
-    <AbsoluteFill>
-      <Backdrop />
-      <Stage cx={CX} cy={CY} size={SIZE}>
-        <defs>
-          <radialGradient id="spot">
-            <stop offset="0" stopColor="#FFF6DD" stopOpacity={0.55} />
-            <stop offset="0.6" stopColor="#FFF6DD" stopOpacity={0.12} />
-            <stop offset="1" stopColor="#FFF6DD" stopOpacity={0} />
-          </radialGradient>
-          <clipPath id="room">
-            <circle cx={32} cy={32} r={31} />
-          </clipPath>
-        </defs>
-        <Round />
-        {/* The room darkens as the light comes on. */}
-        <circle cx={32} cy={32} r={31} fill="#050A1A" opacity={at(f, [0, 20], [0, 0.45])} />
-        {SEATS.map((s, i) => {
-          // Everyone leans, very slightly, towards the one in the light.
-          const lean = i === ASKER ? 0 : found * 0.06;
-          return <Seat key={i} x={s.x + (asker.x - s.x) * lean} y={s.y + (asker.y - s.y) * lean} opacity={0.85} />;
-        })}
-        <Seat x={asker.x} y={asker.y} fill={C.amber} r={1.35 * (1 + 0.4 * found) * shrink + 0.01} opacity={0.4 + 0.6 * found} />
-        <g clipPath="url(#room)">
-          <circle cx={sx} cy={sy} r={9} fill="url(#spot)" opacity={at(f, [4, 18, 112, 134], [0, 1, 1, 0])} />
-        </g>
-      </Stage>
-      <Caption from={42} to={SCENES.seen}>30 heads turn around. At once</Caption>
-    </AbsoluteFill>
-  );
-};
-
 /** Where each seat lands inside the left stem. */
 const stemSlot = (i: number) => {
   const col = i % 2;
@@ -90,32 +15,78 @@ const stemSlot = (i: number) => {
   return { x: STEM_L.x + 2.4 + col * 3.2, y: STEM_L.y + 2.6 + row * 2.2 };
 };
 
-/** 3. The students gather into one stem: the class. The professor rises opposite. A gap between them. */
+/** A seat on its way into the stem: it swings round the room on an arc. */
+const flight = (i: number, p: number) => {
+  const s = SEATS[i];
+  const t = stemSlot(i);
+  const e = Easing.inOut(Easing.cubic)(Math.min(1, Math.max(0, p)));
+  const dx = t.x - s.x;
+  const dy = t.y - s.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const bend = Math.sin(e * Math.PI) * (3 + random(`bend${i}`) * 4);
+  return { x: s.x + dx * e - (dy / len) * bend, y: s.y + dy * e + (dx / len) * bend };
+};
+
+/** 3. The students sweep into one stem: the class. The professor rises in a beam opposite. A gap between them. */
 export const TwoPeople: React.FC = () => {
   const f = useCurrentFrame();
-  const solid = at(f, [40, 56], [0, 1]);
-  const labelClass = at(f, [38, 52], [0, 1]);
-  const labelProf = at(f, [92, 106], [0, 1]);
+  const end = SCENES.two;
+  const solid = at(f, [40, 54], [0, 1]);
+  const flash = at(f, [40, 46, 70], [0, 1, 0]);
+  const beam = at(f, [62, 74, 104, 124], [0, 1, 1, 0]);
+  const slide = (from: number, d: number) => interpolate(f, [from, from + 18], [d, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.back(1.6)) });
   return (
     <AbsoluteFill>
       <Backdrop />
-      <Stage cx={CX} cy={CY} size={SIZE}>
+      <Stage cx={CX} cy={CY} size={at(f, [0, 60, 150, end], [SIZE, 700, 700, SIZE])} rotate={at(f, [0, 90, end], [0, -3, 0])}>
+        <defs>
+          <clipPath id="roundClip">
+            <circle cx={32} cy={32} r={31} />
+          </clipPath>
+          <linearGradient id="beam" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0" stopColor="#FFF4D6" stopOpacity={0.4} />
+            <stop offset="1" stopColor="#FFF4D6" stopOpacity={0} />
+          </linearGradient>
+        </defs>
         <Round />
+        <rect x={STEM_R.x - 1.5} y={0} width={STEM_R.w + 3} height={64} fill="url(#beam)" opacity={beam} clipPath="url(#roundClip)" />
         {SEATS.map((s, i) => {
-          const d = random(`gather${i}`) * 26;
-          const p = at(f, [d * 0.5, 34 + d * 0.5], [0, 1]);
-          const t = stemSlot(i);
-          return <Seat key={i} x={s.x + (t.x - s.x) * p} y={s.y + (t.y - s.y) * p} fill={i === ASKER ? C.amber : C.muted} opacity={0.85 * (1 - solid)} r={1.2} />;
+          const d = random(`gather${i}`) * 13;
+          const p = at(f, [d, 34 + d], [0, 1], (x) => x);
+          const fill = i === ASKER ? C.amber : C.muted;
+          // Two fading ghosts trail each seat: motion you can see.
+          return (
+            <g key={i} opacity={0.85 * (1 - solid)}>
+              {[0.12, 0.06].map((lag, k) => {
+                const g = flight(i, p - lag);
+                return p > lag && p < 1 ? <circle key={k} cx={g.x} cy={g.y} r={1.2 * (0.55 + k * 0.2)} fill={fill} opacity={0.25 + k * 0.2} /> : null;
+              })}
+              <circle cx={flight(i, p).x} cy={flight(i, p).y} r={1.2} fill={fill} />
+            </g>
+          );
         })}
-        <Stems left={solid} right={at(f, [66, 76], [0, 1])} rightGrow={at(f, [72, 104], [0, 1], Easing.out(Easing.back(1.4)))} />
+        <Stems left={solid} right={at(f, [66, 76], [0, 1])} rightGrow={at(f, [72, 104], [0, 1], Easing.out(Easing.back(1.6)))} />
+        <rect x={STEM_L.x - 1} y={STEM_L.y - 1} width={STEM_L.w + 2} height={STEM_L.h + 2} rx={5} fill="none" stroke={C.white} strokeWidth={0.8} opacity={flash} />
         {/* The gap. */}
-        <line x1={28.5} x2={35.5} y1={32} y2={32} stroke={C.muted} strokeWidth={0.35} strokeDasharray="0.8 0.8" opacity={at(f, [134, 150], [0, 0.8])} />
+        <line
+          x1={28.5}
+          x2={35.5}
+          y1={32}
+          y2={32}
+          stroke={C.muted}
+          strokeWidth={0.4}
+          strokeDasharray="0.8 0.8"
+          strokeDashoffset={-f / 10}
+          opacity={at(f, [134, 150], [0, 0.9])}
+        />
       </Stage>
-      <AbsoluteFill style={{ fontFamily: FONT, fontSize: 48, fontWeight: 700, color: C.muted }}>
-        <div style={{ position: "absolute", right: 1920 - (CX - SIZE / 2) + 40, top: CY - 30, opacity: labelClass, textAlign: "right" }}>The class</div>
-        <div style={{ position: "absolute", left: CX + SIZE / 2 + 40, top: CY - 30, opacity: labelProf }}>The professor</div>
+      <AbsoluteFill style={{ fontFamily: FONT, fontSize: 52, fontWeight: 700, color: C.text }}>
+        <div style={{ position: "absolute", right: 1920 - (CX - 350) + 40, top: CY - 32, textAlign: "right", opacity: at(f, [38, 50], [0, 1]), translate: `${slide(38, -80)}px 0px` }}>
+          The class
+        </div>
+        <div style={{ position: "absolute", left: CX + 350 + 40, top: CY - 32, opacity: at(f, [92, 104], [0, 1]), translate: `${slide(92, 80)}px 0px` }}>The professor</div>
       </AbsoluteFill>
-      <Caption from={132} to={SCENES.two}>And in between… a gap</Caption>
+      <Caption from={132} to={end}>And in between… a gap</Caption>
     </AbsoluteFill>
   );
 };
@@ -123,49 +94,50 @@ export const TwoPeople: React.FC = () => {
 const NAMES = ["Sara", "Omar", "Lina"];
 const LANES = [25, 32, 39];
 
-/** 4. Voices leave the class with names on them. In the middle they mix: the names fall away, one voice arrives. */
+/** 4. Voices leave the class with names on them. In the middle they mix: the names tumble away, one voice arrives. */
 export const TheVoice: React.FC = () => {
   const f = useCurrentFrame();
+  const end = SCENES.voice;
   const ring = at(f, [100, 116, 186, 200], [0, 1, 1, 0]);
-  const merged = at(f, [182, 208], [0, 1]);
-  const received = at(f, [206, 216, 226, 231], [0, 1, 1, 0.6]);
-  // Lean in on the gap where the voices travel, then step back.
+  const merged = at(f, [182, 206], [0, 1], Easing.inOut(Easing.cubic));
+  const received = at(f, [204, 214, 226, end], [0, 1, 1, 0.6]);
+  // Lean in on the gap where the voices travel (with a slight tilt), then step back.
   const zoom = at(f, [0, 30, 196, 226], [SIZE, 1300, 1300, SIZE]);
   const zy = at(f, [0, 30, 196, 226], [CY, 540, 540, CY]);
+  const tilt = at(f, [0, 30, 196, 226], [0, -4, -4, 0]);
   return (
     <AbsoluteFill>
       <Backdrop />
-      <Stage cx={CX} cy={zy} size={zoom}>
+      <Stage cx={CX} cy={zy} size={zoom} rotate={tilt}>
         <Round />
         <Stems />
-        {/* The mixing ring. */}
-        <circle
-          cx={32}
-          cy={32}
-          r={6.5}
-          fill="none"
-          stroke={C.amber}
-          strokeWidth={0.35}
-          strokeDasharray="1.2 1"
-          strokeDashoffset={-f / 8}
-          opacity={ring * 0.8}
-        />
+        {/* The mixing ring, turning. */}
+        <circle cx={32} cy={32} r={6.5} fill="none" stroke={C.amber} strokeWidth={0.35} strokeDasharray="1.2 1" strokeDashoffset={-f / 5} opacity={ring * 0.85} />
+        <circle cx={32} cy={32} r={6.5 * at(f, [116, 186], [1, 0.4])} fill={C.amber} opacity={ring * 0.08} />
         {NAMES.map((name, i) => {
           const start = 62 + i * 10;
           const go = at(f, [start, start + 50], [0, 1]);
           const into = at(f, [126, 158], [0, 1]);
-          const x = STEM_L.x + STEM_L.w + 0.6 + go * 1.2 - into * 0;
+          const x = STEM_L.x + STEM_L.w + 0.6 + go * 1.2;
           const y = LANES[i] + (32 - LANES[i]) * into;
           const len = 4.5 * go * (1 - into * 0.7);
+          const d = sinePath(x, y, len, 0.9, -f / 2.2 + i, 1.5);
           return (
             <g key={name} opacity={at(f, [start, start + 10, 188, 202], [0, 1, 1, 0])}>
-              <path d={sinePath(x, y, len, 0.9, -f / 2.5 + i, 1.5)} fill="none" stroke={C.amber} strokeWidth={0.7} strokeLinecap="round" />
-              {/* The name, letter by letter: in the ring, each letter drifts off and fades. */}
+              <path d={d} fill="none" stroke={C.amber} strokeWidth={1.8} strokeLinecap="round" opacity={0.18} />
+              <path d={d} fill="none" stroke={C.amber} strokeWidth={0.7} strokeLinecap="round" />
+              {/* The name, letter by letter: each letter tumbles off and fades. */}
               <text x={x + 0.2} y={y - 2.2} fontFamily={FONT} fontWeight={700} fontSize={2.3} fill={C.text}>
                 {name.split("").map((ch, j) => {
-                  const scatter = at(f, [166 + j * 3, 192 + j * 3], [0, 1]);
+                  const scatter = at(f, [166 + j * 3, 194 + j * 3], [0, 1], Easing.in(Easing.quad));
                   return (
-                    <tspan key={j} dx={j === 0 ? 0 : 0.05} dy={j === 0 ? -scatter * 3 * random(`n${i}${j}`) : 0} opacity={1 - scatter}>
+                    <tspan
+                      key={j}
+                      dx={j === 0 ? 0 : 0.05 + scatter * (random(`nx${i}${j}`) - 0.3) * 3}
+                      dy={j === 0 ? -scatter * 3 * random(`n${i}${j}`) : -scatter * (random(`ny${i}${j}`) - 0.5) * 3}
+                      rotate={scatter * (random(`nr${i}${j}`) - 0.5) * 220}
+                      opacity={1 - scatter}
+                    >
                       {ch}
                     </tspan>
                   );
@@ -176,19 +148,10 @@ export const TheVoice: React.FC = () => {
         })}
         {/* One voice reaches the professor: no name on it. */}
         <Wave f={1} draw={merged} />
-        <rect
-          x={STEM_R.x - 0.8}
-          y={STEM_R.y - 0.8}
-          width={STEM_R.w + 1.6}
-          height={STEM_R.h + 1.6}
-          rx={4.8}
-          fill="none"
-          stroke={C.amber}
-          strokeWidth={0.6}
-          opacity={received}
-        />
+        <rect x={STEM_R.x - 0.8} y={STEM_R.y - 0.8} width={STEM_R.w + 1.6} height={STEM_R.h + 1.6} rx={4.8} fill="none" stroke={C.amber} strokeWidth={0.6} opacity={received} />
       </Stage>
-      <Caption from={116} to={SCENES.voice}>Your words, mixed. Your name, gone</Caption>
+      <AbsoluteFill style={{ backgroundColor: "#FFF4D6", opacity: at(f, [203, 207, 222], [0, 0.28, 0]) }} />
+      <Caption from={116} to={end}>Your words, mixed. Your name, gone</Caption>
     </AbsoluteFill>
   );
 };
