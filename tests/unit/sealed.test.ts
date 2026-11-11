@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as createPOST } from "@/app/api/sessions/route";
 import { GET as hostGET, POST as hostPOST } from "@/app/api/sessions/[id]/host/route";
 import { POST as joinPOST } from "@/app/api/join/route";
@@ -164,7 +164,10 @@ describe("SP9 + SP10 through the route handlers", () => {
     store = new MemoryStore();
     setStore(store);
   });
-  afterEach(() => setSealedNoise(null));
+  afterEach(() => {
+    setSealedNoise(null);
+    vi.restoreAllMocks();
+  });
 
   async function create(unsealAfter: number) {
     const res = await createPOST(
@@ -279,13 +282,15 @@ describe("SP9 + SP10 through the route handlers", () => {
   }, 60_000);
 
   it("after the date the server releases its share: professor + server and rep + server both open", async () => {
-    const { id, auth, code } = await create(Date.now() + 2000);
+    // The date is one minute away; the clock is moved past it below (no race with slow machines).
+    const { id, auth, code } = await create(Date.now() + 60_000);
     await student(id, code, "please post the slides earlier UNIQ4", [3, 3, 3, 3]);
     await student(id, code, "the labs were great UNIQ5", [5, 5, 5, 5]);
     await student(id, code, "too much reading UNIQ6", [2, 2, 2, 2]);
     await student(id, code, "more office hours UNIQ7", null);
     const late = await lateDevice(id, code);
-    await new Promise((r) => setTimeout(r, 2100));
+    const realNow = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(realNow + 61_000);
     // Collection stopped by itself on the date (lazy transition).
     const data = (await (await sealedGET(req(`/api/sessions/${id}/sealed`, { headers: auth }), ctx(id))).json()) as SealedOpenerData;
     expect(data.serverShare).toBe(prepared.request.serverShare);
