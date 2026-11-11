@@ -64,3 +64,10 @@ export const repShareStore = {
   set: (id: string, value: string) => set(`hr:share:rep:${id}`, value),
   clear: (id: string) => remove(`hr:share:rep:${id}`),
 };
+
+/** F20: one professor's side of a section compare (token, secret exponent, chosen topics). */
+export const compareStore = {
+  get: (id: string) => get(`hr:cmp:${id}`),
+  set: (id: string, value: string) => set(`hr:cmp:${id}`, value),
+  clear: (id: string) => remove(`hr:cmp:${id}`),
+};
