@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ShieldCheck } from "lucide-react";
+import { ChevronDown, Lock, Presentation, Radio, ShieldCheck, Timer } from "lucide-react";
 import { Wordmark } from "@/components/Logo";
 import { PrimaryButton, ThemeRoot } from "@/components/ui";
 import { api } from "@/lib/client/api";
@@ -15,6 +15,22 @@ import { CONFIG } from "@/lib/config";
 const PRESETS = ["What should I explain again?", "What helped you most today?", "What was confusing?", "One thing to change next time?"];
 const SEALED_PRESETS = ["What should stay the same in this course?", "What should change next semester?", "Anything else about this course?"];
 const DAY = 86_400_000;
+
+type Mode = "timed" | "live" | "presentations" | "sealed";
+/** Same order as the home page: across a course. */
+const MODES: { key: Mode; title: string; icon: typeof Timer }[] = [
+  { key: "live", title: "Live questions", icon: Radio },
+  { key: "timed", title: "After class", icon: Timer },
+  { key: "presentations", title: "Presentations", icon: Presentation },
+  { key: "sealed", title: "End of term", icon: Lock },
+];
+/** What "minimum number" means in each mode. */
+const K_LABEL: Record<Mode, string> = {
+  live: "Minimum voters per question",
+  timed: "Minimum number of comments",
+  presentations: "Minimum number of comments",
+  sealed: "Minimum number of responses",
+};
 const isoDay = (ms: number) => {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -28,7 +44,7 @@ export default function Setup() {
   const [privacyLevel, setPrivacyLevel] = useState<"standard" | "high">("standard");
   const [k, setK] = useState<number>(CONFIG.defaultK);
   const [classSize, setClassSize] = useState<string>("");
-  const [mode, setMode] = useState<"timed" | "live" | "presentations" | "sealed">("timed");
+  const [mode, setMode] = useState<Mode>("timed");
   const [unsealDay, setUnsealDay] = useState(() => isoDay(Date.now() + 30 * DAY));
   const [stage, setStage] = useState<string | null>(null);
   const [label, setLabel] = useState("");
@@ -44,6 +60,11 @@ export default function Setup() {
       setPrompt(SEALED_PRESETS[0]);
     }
   }, []);
+  function switchMode(m: Mode) {
+    setMode(m);
+    setPrompt(m === "sealed" ? SEALED_PRESETS[0] : PRESETS[0]);
+    window.history.replaceState(null, "", m === "timed" ? "/new" : `/new?mode=${m}`);
+  }
   const ctxList = ctxOptions.split(",").map((o) => o.trim()).filter(Boolean);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,8 +132,26 @@ export default function Setup() {
           <Link href="/" aria-label="HushRound home" className="inline-block rounded-[var(--radius-button)]">
             <Wordmark size={30} />
           </Link>
-          <h1 className="mt-10 font-heading text-4xl font-extrabold" data-testid="mode-name">
-            {mode === "timed" ? "After class" : mode === "live" ? "Live questions" : mode === "sealed" ? "End of term" : "Presentations"}
+          <div role="radiogroup" aria-label="Mode" className="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {MODES.map((m) => (
+              <button
+                key={m.key}
+                type="button"
+                role="radio"
+                aria-checked={mode === m.key}
+                onClick={() => switchMode(m.key)}
+                data-testid={`setup-mode-${m.key}`}
+                className={`flex min-h-12 items-center gap-2 rounded-[var(--radius-button)] border-2 px-3 text-left text-sm font-bold ${
+                  mode === m.key ? "border-fg bg-fg text-bg" : "border-line text-fg-muted hover:border-line-strong hover:text-fg"
+                }`}
+              >
+                <m.icon aria-hidden className={`size-4 shrink-0 ${mode === m.key ? "text-accent" : ""}`} />
+                {m.title}
+              </button>
+            ))}
+          </div>
+          <h1 className="mt-8 font-heading text-4xl font-extrabold" data-testid="mode-name">
+            {MODES.find((m) => m.key === mode)!.title}
           </h1>
           {mode === "timed" && <p className="mt-2 text-fg-muted">Students write for a few minutes. Every comment appears at the same moment.</p>}
           {mode === "sealed" && (
@@ -202,39 +241,38 @@ export default function Setup() {
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend className="mb-2 font-heading text-lg font-semibold">Privacy level</legend>
-          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
-            {(
-              [
-                ["standard", "Standard", "Recommended."],
-                ["high", "High", "Extra protection, less exact numbers."],
-              ] as const
-            ).map(([value, label, text]) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={privacyLevel === value}
-                onClick={() => setPrivacyLevel(value)}
-                className={`min-h-12 rounded-[var(--radius-input)] border-2 p-3 text-left ${privacyLevel === value ? "border-fg bg-surface" : "border-line hover:border-line-strong"}`}
-              >
-                <span className="flex items-center gap-2 font-semibold">
-                  <ShieldCheck aria-hidden className="size-4" /> {label}
-                </span>
-                <span className="text-sm text-fg-muted">{text}</span>
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
         <details className="rounded-[var(--radius-input)] border border-line p-4">
           <summary className="flex cursor-pointer items-center gap-2 font-semibold">
             <ChevronDown aria-hidden className="size-4" /> More options
           </summary>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <fieldset className="sm:col-span-2">
+              <legend className="mb-2 font-medium">Privacy level</legend>
+              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
+                {(
+                  [
+                    ["standard", "Standard", "Recommended."],
+                    ["high", "High", "Extra protection, less exact numbers."],
+                  ] as const
+                ).map(([value, label, text]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={privacyLevel === value}
+                    onClick={() => setPrivacyLevel(value)}
+                    className={`min-h-12 rounded-[var(--radius-input)] border-2 p-3 text-left ${privacyLevel === value ? "border-fg bg-surface" : "border-line hover:border-line-strong"}`}
+                  >
+                    <span className="flex items-center gap-2 font-semibold">
+                      <ShieldCheck aria-hidden className="size-4" /> {label}
+                    </span>
+                    <span className="text-sm text-fg-muted">{text}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
             <label className="block">
-              <span className="block font-medium">Minimum number of responses</span>
+              <span className="block font-medium">{K_LABEL[mode]}</span>
               <span className="block text-sm text-fg-muted">Nothing is shown below this.</span>
               <input
                 type="number"
@@ -278,7 +316,9 @@ export default function Setup() {
             )}
             <label className="block">
               <span className="block font-medium">Expected class size</span>
-              <span className="block text-sm text-fg-muted">We warn you if many more devices join.</span>
+              <span className="block text-sm text-fg-muted">
+                {mode === "timed" ? "Under 15, only points several students made are shown. " : ""}We warn you if many more devices join.
+              </span>
               <input
                 type="number"
                 min={1}

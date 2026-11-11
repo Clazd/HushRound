@@ -63,7 +63,6 @@ export function CoSign({ id, view, headers, now }: { id: string; view: StudentVi
 const RUBRIC_LABELS: Record<string, string> = {
   clarity: "Clarity",
   content: "Content",
-  slides: "Slides",
   delivery: "Delivery",
   teaching: "Teaching",
   materials: "Materials",

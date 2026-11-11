@@ -99,7 +99,7 @@ test("SP7: a presenter report opens only through its own one-time QR", async ({ 
   for (let i = 0; i < students.length; i++) {
     const p = students[i].page;
     await expect(p.getByTestId("rubric")).toBeVisible();
-    for (const c of ["clarity", "content", "slides", "delivery"]) await p.getByTestId(`rate-${c}-${3 + (i % 3)}`).click();
+    for (const c of ["clarity", "content", "delivery", "overall"]) await p.getByTestId(`rate-${c}-${3 + (i % 3)}`).click();
     await p.getByRole("textbox").fill(`the slides were clear and easy to follow number ${i}`);
     await p.getByTestId("check-privacy").click();
     await p.getByTestId("approve").click();
