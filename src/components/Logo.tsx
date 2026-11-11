@@ -19,8 +19,8 @@ function wave(f: number) {
 }
 
 const REST = wave(1);
-// One "sentence": loud and soft syllables, with a short pause near the end.
-const VOICE = [1, -0.55, 0.85, -0.3, 0.65, -0.95, 0.4, -0.7, 0.15, 0.1, 0.9, -0.45, 1];
+// One calm "sentence": the wave swings and its height rises and falls, about 0.3 s per step.
+const VOICE = [1, -0.7, 0.85, -0.45, 0.6, -0.9, 0.5, 1];
 const VALUES = VOICE.map(wave).join(";");
 const KEY_TIMES = VOICE.map((_, i) => (i / (VOICE.length - 1)).toFixed(3)).join(";");
 const SPLINES = VOICE.slice(1)
@@ -49,7 +49,7 @@ export function LogoMark({ size = 32, className = "", animated = false }: { size
       <rect x="37" y="15" width="8" height="34" rx="4" fill="#FFFFFF" />
       <path d={REST} fill="none" stroke="#F5B544" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
         {animated && motion && (
-          <animate attributeName="d" dur="1.1s" repeatCount="indefinite" values={VALUES} keyTimes={KEY_TIMES} calcMode="spline" keySplines={SPLINES} />
+          <animate attributeName="d" dur="2s" repeatCount="indefinite" values={VALUES} keyTimes={KEY_TIMES} calcMode="spline" keySplines={SPLINES} />
         )}
       </path>
     </svg>
