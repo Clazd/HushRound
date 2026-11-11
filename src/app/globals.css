@@ -142,14 +142,6 @@ h2 {
   letter-spacing: -0.015em;
 }
 
-/* The logo's wave flows from the left stem to the right one (one period per loop). */
-@keyframes hr-wave {
-  from { transform: translateX(-14px); }
-  to { transform: translateX(0); }
-}
-.hr-wave {
-  animation: hr-wave 2.4s linear infinite;
-}
 
 .sky-clear {
   background: var(--sky-clear);
