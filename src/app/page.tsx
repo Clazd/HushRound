@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CloudSun, Lock, Presentation, Radio, Timer } from "lucide-react";
+import { Lock, Presentation, Radio, Timer } from "lucide-react";
+import { Wordmark } from "@/components/Logo";
 import { PrimaryButton, ThemeRoot, TrustLine } from "@/components/ui";
 
 const MODES = [
@@ -19,8 +20,8 @@ export default function Home() {
     <ThemeRoot theme="day">
       <main className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-12 md:py-20">
         <header className="space-y-4">
-          <p className="flex items-center gap-2 font-heading text-lg font-bold">
-            <CloudSun aria-hidden className="size-6 text-accent-text" /> HushRound
+          <p data-testid="brand">
+            <Wordmark size={36} />
           </p>
           <h1 className="font-heading text-4xl font-bold leading-tight md:text-6xl">Say it straight. Stay unseen.</h1>
           <p className="max-w-2xl text-lg text-fg-muted">
