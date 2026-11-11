@@ -63,25 +63,13 @@ export default function Home() {
           </ul>
         </section>
 
-        <section aria-labelledby="lab" className="space-y-2">
-          <h2 id="lab" className="font-heading text-xl font-semibold">
-            Privacy Lab
-          </h2>
-          <ul className="flex flex-wrap gap-x-6 gap-y-2">
-            <li>
-              <Link href="/compare" className="font-medium text-accent-text underline" data-testid="link-compare">
-                Compare two sections
-              </Link>{" "}
-              <span className="text-fg-muted">— which topics both struggled with, and nothing else</span>
-            </li>
-            <li>
-              <Link href="/lab" className="font-medium text-accent-text underline" data-testid="link-lab">
-                Encrypted tally benchmark
-              </Link>{" "}
-              <span className="text-fg-muted">— Paillier vs two servers, on this device</span>
-            </li>
-          </ul>
-        </section>
+        <p className="text-fg-muted">
+          Teaching the same course as a colleague?{" "}
+          <Link href="/compare" className="font-medium text-accent-text underline" data-testid="link-compare">
+            Compare two sections
+          </Link>{" "}
+          to see which topics both classes struggled with, and nothing else.
+        </p>
 
         <footer className="text-sm text-fg-muted">
           Student with a code?{" "}

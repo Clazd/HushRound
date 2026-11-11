@@ -5,6 +5,8 @@ export type Weather = "clear" | "cloudy" | "stormy";
 export interface WeatherReport {
   weather: Weather;
   headline: string;
+  /** False when there are too few praise/concern comments for a class mood: then no weather is shown at all. */
+  mood: boolean;
 }
 
 /**
@@ -17,12 +19,12 @@ export function weatherFromNoisy(noisy: Pick<Record<Tag, number>, "praise" | "mi
   const m = Math.max(0, noisy.mixed);
   const c = Math.max(0, noisy.concern);
   const total = p + m + c;
-  if (total < k) return { weather: "cloudy", headline: "Quiet skies: not much praise or concern this round" };
+  if (total < k) return { weather: "cloudy", headline: "Too few comments for a class mood", mood: false };
   const positive = (p + 0.5 * m) / total;
   const negative = (c + 0.5 * m) / total;
   if (positive >= 0.65 && c / total <= 0.25) {
-    return { weather: "clear", headline: c / total > 0.1 ? "Mostly clear, with a few clouds" : "Clear skies" };
+    return { weather: "clear", headline: c / total > 0.1 ? "Mostly clear, with a few clouds" : "Clear skies", mood: true };
   }
-  if (negative >= 0.6) return { weather: "stormy", headline: "Stormy: the class has real concerns" };
-  return { weather: "cloudy", headline: "Partly cloudy: a mix of praise and concern" };
+  if (negative >= 0.6) return { weather: "stormy", headline: "Stormy: the class has real concerns", mood: true };
+  return { weather: "cloudy", headline: "Partly cloudy: a mix of praise and concern", mood: true };
 }

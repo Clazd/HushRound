@@ -52,8 +52,8 @@ test("SP14: the Privacy Lab benchmark runs in the browser and sends nothing", as
   test.setTimeout(120_000);
   const urls: string[] = [];
   recordRequests(context, urls);
-  await page.goto("/");
-  await page.getByTestId("link-lab").click();
+  // Not linked from the home page any more (a tool for the report), but still there.
+  await page.goto("/lab");
   const before = urls.length;
   await page.getByTestId("run-bench").click();
   await expect(page.getByTestId("bench-table")).toContainText("Section compare", { timeout: 90_000 });

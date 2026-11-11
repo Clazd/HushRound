@@ -17,13 +17,12 @@ export function resultsPdfLines(view: HostView): PdfLine[] {
     lines.push({ text: "Not enough responses to protect anonymity. Nothing was revealed.", gapBefore: 12 });
     return lines;
   }
-  lines.push({ text: `Classroom weather: ${b.aggregates.weather} - ${b.aggregates.headline}`, size: 12, gapBefore: 12 });
-  lines.push({
-    text: TAGS.map((t) => `${TAG_LABELS[t]} ${b.aggregates.tags[t].display}`).join("   "),
-    size: 11,
-    gapBefore: 6,
-  });
-  lines.push({ text: "Numbers include a little random noise to protect individuals.", size: 9, color: [0.29, 0.333, 0.471] });
+  if (b.aggregates.mood) lines.push({ text: `Classroom weather: ${b.aggregates.weather} - ${b.aggregates.headline}`, size: 12, gapBefore: 12 });
+  const shown = TAGS.filter((t) => b.aggregates.tags[t].value !== null);
+  if (shown.length > 0) {
+    lines.push({ text: shown.map((t) => `${TAG_LABELS[t]} ${b.aggregates.tags[t].display}`).join("   "), size: 11, gapBefore: 6 });
+    lines.push({ text: "Numbers include a little random noise to protect individuals.", size: 9, color: [0.29, 0.333, 0.471] });
+  }
   if (b.voice.length > 0) {
     lines.push({ text: "Class Voice", size: 14, bold: true, gapBefore: 16 });
     b.voice.forEach((v, i) => {

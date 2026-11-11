@@ -338,8 +338,8 @@ describe("SP7: presentation rounds (F12)", () => {
 
   it("each presenter's report opens only through its own one-time token", async () => {
     const { doc } = await createSession({ mode: "presentations", timerSec: 60, k: 5, label: "Team Alpha" }, clock, store);
-    const tokens = await join(doc, 8);
-    for (let i = 0; i < 8; i++) {
+    const tokens = await join(doc, CONFIG.rubricMinRaters);
+    for (let i = 0; i < tokens.length; i++) {
       const extra = { ratings: [5, 4, 3, 99] };
       const payload =
         i < 6
@@ -398,7 +398,7 @@ describe("SP7: presentation rounds (F12)", () => {
   it("rating averages spend the session budget: two presenters fit, the third gets none", async () => {
     const { doc } = await createSession({ mode: "presentations", timerSec: 60, k: 5 }, clock, store);
     let d = doc;
-    const tokens = await join(d, 6);
+    const tokens = await join(d, CONFIG.rubricMinRaters);
     const reports = [];
     for (let round = 1; round <= 3; round++) {
       for (const t of tokens) {

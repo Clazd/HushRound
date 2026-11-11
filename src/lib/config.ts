@@ -73,6 +73,8 @@ export const CONFIG = {
   breakdown: { k: 5, l: 2, t: 0.25, maxOptions: 5 },
   /** F12 rubric criteria (scores clamped to 1–5). */
   rubric: ["clarity", "content", "slides", "delivery"] as const,
+  /** F12: below this many raters the noise swamps an average (±0.8 at 10), so no average is shown or paid for. */
+  rubricMinRaters: intEnv("HUSHROUND_MIN_RATERS", 10),
   /** F16/F17 Sealed sessions (§8.6, §9 retention exception). */
   sealed: {
     /** Hard maximum life of a sealed session. */

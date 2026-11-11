@@ -96,10 +96,12 @@ test("Phase 1 end to end: create, scan, write, mix, reveal, results, PDF, below-
   expect(revealMs).toBeLessThan(8000);
 
   await expect(page.getByTestId("comment")).toHaveCount(COMMENTS.length);
-  await expect(page.getByTestId("weather-hero")).toBeVisible();
-  // Every number is shown as "~N" (or suppressed), never raw.
-  const chipTexts = await page.locator('[data-testid^="tag-"]').allInnerTexts();
-  for (const t of chipTexts.slice(0, 6)) expect(t).toMatch(/· (~\d+|few|—)$/);
+  // The weather appears only when the noisy counts support a class mood; it never claims a mood from too few comments.
+  await expect(page.getByTestId("results")).not.toContainText("Quiet skies");
+  await expect(page.getByTestId("results")).not.toContainText("· few");
+  // Every number that IS shown is "~N", never raw.
+  const chipTexts = await page.locator('[data-testid="tag-counts"] [data-testid^="tag-"]').allInnerTexts();
+  for (const t of chipTexts) expect(t).toMatch(/· ~\d+$/);
   expect(await page.content()).not.toContain(hostKey!);
   // The original (pre-rewrite) text never reaches the projector.
   await expect(page.getByText(/sick last week/i)).toHaveCount(0);

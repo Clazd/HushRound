@@ -178,6 +178,8 @@ export interface ReleasedAggregates {
   tags: Record<Tag, Released>;
   weather: Weather;
   headline: string;
+  /** Show the weather only when there were enough comments for a real class mood. */
+  mood: boolean;
   /** False when the ε cap was reached and numbers were frozen (§8.5). */
   fresh: boolean;
 }
@@ -213,6 +215,8 @@ export interface PresenterReport {
   averagesFrozen: boolean;
   comments: PoolItem[] | null;
   k: number;
+  /** Averages need at least this many raters. */
+  minRaters: number;
 }
 
 export interface RoundOutcome {

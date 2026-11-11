@@ -150,6 +150,15 @@ What this means in practice:
 - **Owner's decisions 5 and 6:** at most 5 approvals per session with "~N% agree"; under 60 students joined (noisy count) each decision spends twice as much, so decisions are reliable at about 30 voters and about 3 questions fit.
 - **Insults are rejected before any AI call** and again on the rewritten text; only the author's phone is told, nothing is stored.
 
+### Simplified after a review of the real screens
+
+- **The weather headline only appears when there are enough praise/concern comments for a class mood.** It used to say "not much praise or concern" when there were simply too few comments.
+- **Only comment types with a real (noisy) number get a chip**; the rest are summed up as "too few to count", instead of a row of "few" chips.
+- **Small classes with no shared point** get a clear explanation and what to change next time, instead of an empty page.
+- **Presenter rating averages need at least 10 raters** (`HUSHROUND_MIN_RATERS`); below that the noise swamps the average, so none is shown and no ε is spent. Comments still go through.
+- **The home page no longer links the benchmark** (`/lab` is a tool for the report, still reachable directly); "Compare two sections" is a single plain line.
+- **The host menu shows the privacy budget as a percentage.**
+
 ### Limits (stated honestly, §14)
 
 - **Class Gate in very small classes** (under ~20 voters) is still noisy: a question that 20% agree with can pass in roughly one decision out of ten. The insult filter is a word list and misses creative abuse. Local DP for the presets (100+ students) and the two-server tie-in were not built.

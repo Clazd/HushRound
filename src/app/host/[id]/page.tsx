@@ -86,7 +86,8 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
               </p>
               <JoinedCounter joined={view.joined} />
               <p className="text-sm text-fg-muted">
-                Privacy budget used: ε {view.budget.spent.toFixed(1)} of {view.budget.cap.toFixed(1)}.
+                Privacy budget: {Math.round((100 * view.budget.spent) / view.budget.cap)}% used (ε {view.budget.spent.toFixed(1)} of{" "}
+                {view.budget.cap.toFixed(1)}).
                 {view.budget.remaining < 0.5 && " Numbers will stop updating soon."}
               </p>
               <p className="text-sm text-fg-muted">Auto-deletes at {new Date(view.expiresAt).toLocaleString("en-GB")}.</p>

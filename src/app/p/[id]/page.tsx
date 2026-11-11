@@ -150,6 +150,9 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
 
   if (r.phase === "released" && view.batch) {
     const b = view.batch;
+    // Only chips with a real (noisy) number; six "few" chips say nothing.
+    const shownTags = TAGS.filter((t) => b.aggregates.tags[t].value !== null);
+    const hiddenTags = shownTags.length < TAGS.length;
     return (
       <ThemeRoot theme="day">
         <main className="mx-auto max-w-[1600px] space-y-8 px-10 py-8" data-testid="results">
@@ -157,19 +160,25 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
             <TrustLine large />
             {corner}
           </div>
-          <WeatherHero weather={b.aggregates.weather} headline={b.aggregates.headline} large />
-          <div className="flex flex-wrap items-center gap-3" aria-label="Comment types">
-            {TAGS.map((t) => (
-              <TagChip key={t} tag={t} count={b.aggregates.tags[t]} large />
-            ))}
-          </div>
-          <NoiseNote className="!text-xl" />
+          {b.aggregates.mood && <WeatherHero weather={b.aggregates.weather} headline={b.aggregates.headline} large />}
+          {shownTags.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3" aria-label="Comment types" data-testid="tag-counts">
+              {shownTags.map((t) => (
+                <TagChip key={t} tag={t} count={b.aggregates.tags[t]} large />
+              ))}
+              {hiddenTags && <span className="text-xl text-fg-muted">Other types: too few to count.</span>}
+            </div>
+          )}
+          {!b.aggregates.fresh && <p className="text-xl text-fg-muted">{b.aggregates.headline}</p>}
+          {(b.aggregates.mood || shownTags.length > 0) && <NoiseNote className="!text-xl" />}
           {view.settings.prompt && <h2 className="font-heading text-[40px] font-semibold leading-tight">{view.settings.prompt}</h2>}
           <ClassVoiceSection batch={b} cosignEndsAt={view.cosignEndsAt} now={now} />
           {b.breakdown && <BreakdownCard breakdown={b.breakdown} />}
           {b.summaryOnly ? (
             <p className="text-2xl text-fg-muted" data-testid="summary-only">
-              Small class: individual comments are hidden to protect anonymity. Only points made by several students are shown.
+              {b.voice.length > 0
+                ? "Small class: only points made by several students are shown, to protect anonymity."
+                : `Small class: to protect anonymity, only points made by at least ${view.settings.kc} students are shown, and none came up this round. If your class agrees, tick “Always show individual comments” when you start your next session.`}
             </p>
           ) : (
             b.items.length > 0 && b.voice.length > 0 && <h2 className="font-heading text-[40px] font-bold leading-tight">Other comments</h2>

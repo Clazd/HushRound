@@ -327,7 +327,7 @@ type PoolEntry = PoolItem & { group?: number };
 
 function frozenAggregates(): ReleasedAggregates {
   const tags = Object.fromEntries(TAGS.map((t) => [t, frozenReleased()])) as Record<Tag, Released>;
-  return { tags, weather: "cloudy", headline: "Numbers are frozen: this session's privacy budget is used up", fresh: false };
+  return { tags, weather: "cloudy", headline: "Numbers are frozen: this session's privacy budget is used up", mood: false, fresh: false };
 }
 
 const isSentiment = (t: Tag): t is Sentiment => (SENTIMENTS as readonly string[]).includes(t);
@@ -376,6 +376,7 @@ async function finalizeTimed(store: Store, doc: SessionDoc, now: number): Promis
       tags: Object.fromEntries(TAGS.map((t) => [t, hist[t].released])) as Record<Tag, Released>,
       weather: w.weather,
       headline: w.headline,
+      mood: w.mood,
       fresh: true,
     };
   } else {
@@ -430,9 +431,11 @@ async function finalizePresentation(store: Store, doc: SessionDoc): Promise<void
   // rates every presenter is protected by the session cap as a whole, even if
   // presenters compare reports. With the defaults, two presenters fit.
   const eps = scaledEpsilon(CONFIG.epsilon.rubricCriterion, doc.settings.privacyLevel);
-  if (ratings.length >= doc.settings.k && !trySpend(doc.budget, eps * CONFIG.rubric.length)) {
+  // Too few raters: the noise would swamp the average, so none is shown (and no ε is spent).
+  const enough = ratings.length >= Math.max(doc.settings.k, CONFIG.rubricMinRaters);
+  if (enough && !trySpend(doc.budget, eps * CONFIG.rubric.length)) {
     averagesFrozen = true;
-  } else if (ratings.length >= doc.settings.k) {
+  } else if (enough) {
     averages = Object.fromEntries(
       CONFIG.rubric.map((name, i) => [
         name,
@@ -450,6 +453,7 @@ async function finalizePresentation(store: Store, doc: SessionDoc): Promise<void
     averages,
     comments: comments.length >= doc.settings.k ? secureShuffle(comments).map((c) => ({ bullets: c.bullets, tag: c.tag })) : null,
     k: doc.settings.k,
+    minRaters: Math.max(doc.settings.k, CONFIG.rubricMinRaters),
     averagesFrozen,
   };
   await store.set(K.report(doc.id, n), JSON.stringify({ token: randomId(24), claimed: false, label: report.label, report }), expSec(doc));
