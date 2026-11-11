@@ -51,6 +51,122 @@ export const lerpColor = (a: string, b: string, t: number) => {
   return `rgb(${pa.map((v, k) => Math.round(v + (pb[k] - v) * Math.min(1, Math.max(0, t)))).join(",")})`;
 };
 
+/* ------------------------------------------------------------------ people */
+
+type Style = "short" | "long" | "hijab" | "ghutra" | "curly";
+export type Look = { skin: string; hair: string; shirt: string; scarf: string; style: Style };
+
+const SKINS = ["#F1C6A8", "#E0AC8A", "#C68E6A", "#9C6B4E", "#F5D3B8", "#B97E5B"];
+const HAIRS = ["#2B1D16", "#1E1E24", "#4A3222", "#6B4A2E", "#141418"];
+const SHIRTS = ["#3B4F8A", "#5A3E7A", "#2F6B5E", "#7A4B3A", "#34557A", "#6B6F8A", "#8A3B4F", "#3E6B8A"];
+const SCARVES = ["#7A5BA6", "#2F6B8A", "#A65B6B", "#4A5A8A", "#8A6A3A", "#2E2E3E"];
+const STYLES: Style[] = ["short", "short", "long", "hijab", "hijab", "ghutra", "curly", "short"];
+
+/** A student's look, the same every render. */
+export const lookOf = (seed: string): Look => {
+  const pick = <T,>(arr: T[], k: string) => arr[Math.floor(random(`${seed}-${k}`) * arr.length)];
+  return { skin: pick(SKINS, "skin"), hair: pick(HAIRS, "hair"), shirt: pick(SHIRTS, "shirt"), scarf: pick(SCARVES, "scarf"), style: pick(STYLES, "style") };
+};
+
+/**
+ * A person, head centre (x, y), head radius r. `turn` 0 = seen from behind,
+ * 1 = facing you; `side` 1 = in profile facing right. `body` adds a standing torso.
+ */
+export const Person: React.FC<{ x: number; y: number; r: number; look: Look; turn?: number; side?: number; eyes?: number; body?: number; opacity?: number }> = ({
+  x,
+  y,
+  r,
+  look,
+  turn = 0,
+  side = 0,
+  eyes = 1,
+  body = 0,
+  opacity = 1,
+}) => {
+  const t = Math.min(1, Math.max(0, turn));
+  const covered = look.style === "hijab" || look.style === "ghutra";
+  const cover = look.style === "hijab" ? look.scarf : "#F4F4F0";
+  const fx = side * r * 0.42; // where the face points
+  const slide = (1 - t) * r * 0.9;
+  return (
+    <g opacity={opacity}>
+      {/* Behind the head: long hair. */}
+      {look.style === "long" && <rect x={x - r * 0.98} y={y - r * 0.2} width={r * 1.96} height={r * 1.55} rx={r * 0.6} fill={look.hair} />}
+      {/* Body: a standing torso, or shoulders above a seat. */}
+      {body > 0 ? (
+        <rect x={x - r * 1.25} y={y + r * 0.85} width={r * 2.5} height={r * body} rx={r * 0.9} fill={look.shirt} />
+      ) : (
+        <ellipse cx={x} cy={y + r * 1.4} rx={r * 1.55} ry={r * 0.88} fill={look.shirt} />
+      )}
+      {covered && <ellipse cx={x} cy={y + r * 0.75} rx={r * 1.18} ry={r * 0.85} fill={cover} />}
+      {look.style === "ghutra" && <path d={`M${x - r * 1.15} ${y} L${x - r * 1.35} ${y + r * 1.5} L${x + r * 1.35} ${y + r * 1.5} L${x + r * 1.15} ${y} Z`} fill={cover} />}
+      <circle cx={x} cy={y} r={r} fill={look.skin} />
+      {/* Seen from behind: hair, or the scarf. */}
+      <g opacity={1 - t}>
+        {covered ? <circle cx={x} cy={y - r * 0.04} r={r * 1.17} fill={cover} /> : <circle cx={x} cy={y - r * 0.03} r={r * 1.03} fill={look.hair} />}
+        {look.style === "ghutra" && <ellipse cx={x} cy={y - r * 0.38} rx={r * 0.88} ry={r * 0.17} fill="none" stroke="#141418" strokeWidth={r * 0.14} />}
+        {look.style === "curly" && [-0.7, -0.25, 0.25, 0.7].map((k) => <circle key={k} cx={x + k * r} cy={y - r * 0.85} r={r * 0.35} fill={look.hair} />)}
+      </g>
+      {/* Facing you: the face slides round. */}
+      <g opacity={Math.min(1, t * 1.3)} transform={`translate(${slide} 0)`}>
+        {covered && (
+          <>
+            <circle cx={x} cy={y - r * 0.04} r={r * 1.17} fill={cover} />
+            <circle cx={x + fx * 0.6} cy={y + r * 0.08} r={r * 0.8} fill={look.skin} />
+            {look.style === "ghutra" && <ellipse cx={x} cy={y - r * 0.68} rx={r * 0.82} ry={r * 0.14} fill="none" stroke="#141418" strokeWidth={r * 0.13} />}
+          </>
+        )}
+        {!covered && (
+          <path
+            d={`M${x - r * 1.0 - fx * 0.5} ${y - r * 0.05} A ${r} ${r} 0 0 1 ${x + r * 1.0 - fx * 0.5} ${y - r * 0.05} Q ${x + fx * 0.2} ${y - r * 0.55} ${x - r * 1.0 - fx * 0.5} ${y - r * 0.05} Z`}
+            fill={look.hair}
+          />
+        )}
+        {look.style === "curly" && [-0.7, -0.25, 0.25, 0.7].map((k) => <circle key={k} cx={x + k * r - fx * 0.4} cy={y - r * 0.82} r={r * 0.33} fill={look.hair} />)}
+        {side > 0 ? (
+          <circle cx={x + r * 0.5} cy={y - r * 0.02} r={r * 0.11 * eyes} fill={C.navy} />
+        ) : (
+          <>
+            <circle cx={x - r * 0.32 + fx} cy={y - r * 0.02} r={r * 0.11 * eyes} fill={C.navy} />
+            <circle cx={x + r * 0.32 + fx} cy={y - r * 0.02} r={r * 0.11 * eyes} fill={C.navy} />
+          </>
+        )}
+        <path d={`M${x - r * 0.17 + fx * 1.1} ${y + r * 0.36} Q ${x + fx * 1.1} ${y + r * 0.5} ${x + r * 0.17 + fx * 1.1} ${y + r * 0.36}`} fill="none" stroke={C.navy} strokeWidth={r * 0.07} strokeLinecap="round" />
+      </g>
+    </g>
+  );
+};
+
+/** The professor: glasses, a mustache, grey at the sides, an amber tie. `side` -1 = turned to the left. */
+export const Professor: React.FC<{ x: number; y: number; r: number; side?: number; opacity?: number }> = ({ x, y, r, side = 0, opacity = 1 }) => {
+  const fx = side * r * 0.28;
+  return (
+    <g opacity={opacity}>
+      {/* Jacket, shirt, tie. */}
+      <rect x={x - r * 1.35} y={y + r * 0.9} width={r * 2.7} height={r * 3.9} rx={r * 0.95} fill="#24345E" />
+      <path d={`M${x - r * 0.55} ${y + r * 0.95} L${x} ${y + r * 1.9} L${x + r * 0.55} ${y + r * 0.95} Z`} fill="#F4F4F0" />
+      <path d={`M${x - r * 0.13} ${y + r * 1.05} L${x + r * 0.13} ${y + r * 1.05} L${x + r * 0.2} ${y + r * 2.2} L${x} ${y + r * 2.45} L${x - r * 0.2} ${y + r * 2.2} Z`} fill={C.amber} />
+      {/* Head. */}
+      <circle cx={x} cy={y} r={r} fill="#E8B896" />
+      <ellipse cx={x - r * 0.92} cy={y - r * 0.05} rx={r * 0.28} ry={r * 0.5} fill="#B8BCC8" />
+      <ellipse cx={x + r * 0.92} cy={y - r * 0.05} rx={r * 0.28} ry={r * 0.5} fill="#B8BCC8" />
+      <ellipse cx={x - r * 0.25 + fx} cy={y - r * 0.62} rx={r * 0.22} ry={r * 0.1} fill="#FFFFFF" opacity={0.35} />
+      {/* Eyebrows, glasses, mustache, smile. */}
+      <path d={`M${x - r * 0.55 + fx} ${y - r * 0.38} q ${r * 0.2} ${-r * 0.1} ${r * 0.38} 0 M${x + r * 0.17 + fx} ${y - r * 0.38} q ${r * 0.2} ${-r * 0.1} ${r * 0.38} 0`} fill="none" stroke="#8A8F9C" strokeWidth={r * 0.09} strokeLinecap="round" />
+      <circle cx={x - r * 0.36 + fx} cy={y - r * 0.05} r={r * 0.27} fill="#FFFFFF" fillOpacity={0.25} stroke="#1B2340" strokeWidth={r * 0.08} />
+      <circle cx={x + r * 0.36 + fx} cy={y - r * 0.05} r={r * 0.27} fill="#FFFFFF" fillOpacity={0.25} stroke="#1B2340" strokeWidth={r * 0.08} />
+      <line x1={x - r * 0.09 + fx} y1={y - r * 0.08} x2={x + r * 0.09 + fx} y2={y - r * 0.08} stroke="#1B2340" strokeWidth={r * 0.07} />
+      <circle cx={x - r * 0.36 + fx} cy={y - r * 0.05} r={r * 0.08} fill={C.navy} />
+      <circle cx={x + r * 0.36 + fx} cy={y - r * 0.05} r={r * 0.08} fill={C.navy} />
+      <path
+        d={`M${x - r * 0.48 + fx} ${y + r * 0.42} Q ${x - r * 0.25 + fx} ${y + r * 0.18} ${x + fx} ${y + r * 0.3} Q ${x + r * 0.25 + fx} ${y + r * 0.18} ${x + r * 0.48 + fx} ${y + r * 0.42} Q ${x + r * 0.2 + fx} ${y + r * 0.5} ${x + fx} ${y + r * 0.42} Q ${x - r * 0.2 + fx} ${y + r * 0.5} ${x - r * 0.48 + fx} ${y + r * 0.42} Z`}
+        fill="#5E626E"
+      />
+      <path d={`M${x - r * 0.18 + fx} ${y + r * 0.6} Q ${x + fx} ${y + r * 0.7} ${x + r * 0.18 + fx} ${y + r * 0.6}`} fill="none" stroke="#7A3A3A" strokeWidth={r * 0.07} strokeLinecap="round" />
+    </g>
+  );
+};
+
 export const Hall: React.FC<{ camZ: number; turn?: (i: number) => number; eyes?: number; front?: boolean; bob?: number }> = ({
   camZ,
   turn = () => 0,
@@ -72,24 +188,18 @@ export const Hall: React.FC<{ camZ: number; turn?: (i: number) => number; eyes?:
       {front && board.d > 0.3 && (
         <>
           <rect x={board.x - 3.4 * board.s} y={board.y - 1.1 * board.s} width={6.8 * board.s} height={2.4 * board.s} rx={0.12 * board.s} fill={C.white} opacity={0.07} />
-          <rect x={prof.x - 0.28 * prof.s} y={prof.y - 0.85 * prof.s} width={0.56 * prof.s} height={1.7 * prof.s} rx={0.28 * prof.s} fill={C.white} opacity={0.9} />
+          <Professor x={prof.x} y={prof.y - 0.55 * prof.s} r={0.22 * prof.s} />
         </>
       )}
       {HEADS.map((h) => {
         const p = project(h.X, h.Y, h.Z, camZ);
         if (p.d < 0.35) return null;
         const R = 0.25 * p.s;
-        const t = turn(h.i);
         const fog = interpolate(p.d, [6, 16], [1, 0.35], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
         const dy = Math.sin(bob + h.i * 1.3) * R * 0.04; // people breathe
         return (
           <g key={h.i} opacity={fog} transform={`translate(0 ${dy})`}>
-            <ellipse cx={p.x} cy={p.y + R * 1.35} rx={R * 1.55} ry={R * 0.85} fill={C.surface} />
-            <circle cx={p.x} cy={p.y} r={R} fill={lerpColor("#7F8AAD", C.star, t)} />
-            <g transform={`translate(${p.x + (1 - t) * R * 0.95} ${p.y - R * 0.05})`} opacity={Math.min(1, t * 1.4)}>
-              <circle cx={-R * 0.34} cy={0} r={R * 0.13 * eyes} fill={C.navy} />
-              <circle cx={R * 0.34} cy={0} r={R * 0.13 * eyes} fill={C.navy} />
-            </g>
+            <Person x={p.x} y={p.y} r={R} look={lookOf(`s${h.i}`)} turn={turn(h.i)} eyes={eyes} />
           </g>
         );
       })}

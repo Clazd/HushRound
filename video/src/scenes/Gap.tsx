@@ -3,6 +3,7 @@ import { AbsoluteFill, Easing, interpolate, random, useCurrentFrame } from "remo
 import { Backdrop, Caption } from "../common";
 import { at } from "../logo";
 import { C, FONT } from "../theme";
+import { Person, Professor, lookOf } from "../world";
 
 /**
  * 3. Side view of the hall: the class on one side, the professor at the board
@@ -52,10 +53,11 @@ export const TwoPeople: React.FC = () => {
   const sx = (x: number) => 960 - fx * zoom + x * zoom;
   const sy = (y: number) => 540 - fy * zoom + y * zoom;
 
-  const profX = 1495 + (STEM_R.x - 1495) * m;
-  const profY = 410 + (STEM_R.y - 410) * m;
-  const profH = 350 + (STEM_R.h - 350) * m;
-  const profW = 70 + (STEM_R.w - 70) * m;
+  // The professor's outline (head to feet) shrinks into the right stem.
+  const profX = 1452 + (STEM_R.x - 1452) * m;
+  const profY = 412 + (STEM_R.y - 412) * m;
+  const profH = 336 + (STEM_R.h - 336) * m;
+  const profW = 156 + (STEM_R.w - 156) * m;
 
   return (
     <AbsoluteFill>
@@ -125,15 +127,16 @@ export const TwoPeople: React.FC = () => {
               const r = h.r * (1 - 0.6 * m);
               return (
                 <g key={i} opacity={1 - at(f, [176, 186], [0, 1])}>
-                  <ellipse cx={x - r * 0.1} cy={y + r * 1.4} rx={r * 1.45} ry={r * 0.85} fill="#141D38" opacity={world} />
-                  <circle cx={x} cy={y} r={r} fill={C.star} />
-                  <circle cx={x + r * 0.55} cy={y - r * 0.1} r={r * 0.12} fill={C.navy} opacity={world} />
+                  {/* In profile, looking at the professor; plain white once they fold into the stem. */}
+                  <Person x={x} y={y} r={r} look={lookOf(`c${i}`)} turn={1} side={1} opacity={1 - m} />
+                  <circle cx={x} cy={y} r={r} fill={C.white} opacity={m} />
                 </g>
               );
             })}
             <rect x={STEM_L.x} y={STEM_L.y} width={STEM_L.w} height={STEM_L.h} rx={40} fill={C.white} opacity={at(f, [172, 186], [0, 1])} />
-            {/* The professor: a white stem at the board. Becomes the right stem. */}
-            <rect x={profX} y={profY} width={profW} height={profH} rx={profW / 2} fill={C.white} />
+            {/* The professor at the board, turned to the class. Becomes the right stem only as the scene folds. */}
+            <Professor x={1530} y={470} r={58} side={-1} opacity={1 - at(f, [158, 170], [0, 1])} />
+            <rect x={profX} y={profY} width={profW} height={profH} rx={profW / 2} fill={C.white} opacity={at(f, [158, 168], [0, 1])} />
           </svg>
         </AbsoluteFill>
         <AbsoluteFill style={{ fontFamily: FONT, fontWeight: 800, fontSize: 76, color: C.text, letterSpacing: "-0.02em", textShadow: "0 4px 30px rgba(5,10,26,0.9)" }}>

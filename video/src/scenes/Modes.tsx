@@ -4,7 +4,7 @@ import { Backdrop, Dive } from "../common";
 import { at } from "../logo";
 import { LogoMark } from "../mark";
 import { C, FONT, SCENES } from "../theme";
-import { CardBack, CommentCard, HEADS, Hall, Phone, TitleChip, headAt, starPath } from "../world";
+import { CardBack, CommentCard, HEADS, Hall, Person, Phone, TitleChip, headAt, starPath } from "../world";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const pop = (f: number, start: number) => interpolate(f, [start, start + 14], [0, 1], { ...clamp, easing: Easing.out(Easing.back(2.2)) });
@@ -214,7 +214,7 @@ export const AfterClass: React.FC = () => {
           );
         })}
         {/* No guessing games: a magnifier searches for who wrote what. Nothing. */}
-        <svg width={1920} height={1080} style={{ position: "absolute", inset: 0, opacity: at(f, [104, 112, 136, 146], [0, 1, 1, 0]) }}>
+        <svg width={1920} height={1080} style={{ position: "absolute", inset: 0, zIndex: 100, opacity: at(f, [104, 112, 136, 146], [0, 1, 1, 0]) }}>
           <g transform={`translate(${720 + glass * 960} ${300 + Math.sin(glass * Math.PI * 2) * 60})`}>
             <circle r={70} fill="rgba(255,255,255,0.12)" stroke={C.navy} strokeWidth={12} />
             <circle r={70} fill="none" stroke={C.amber} strokeWidth={5} />
@@ -265,7 +265,8 @@ export const Presentations: React.FC = () => {
             {/* The stage and the spotlight. */}
             <polygon points={`${PRESENTER.x - 40},-20 ${PRESENTER.x + 40},-20 ${PRESENTER.x + 210},${PRESENTER.y + 150} ${PRESENTER.x - 210},${PRESENTER.y + 150}`} fill="url(#cone)" opacity={at(f, [0, 20], [0.4, 1])} />
             <ellipse cx={PRESENTER.x} cy={PRESENTER.y + 140} rx={220} ry={34} fill="#FFF4D6" opacity={0.18} />
-            <rect x={PRESENTER.x - 34} y={PRESENTER.y - 120} width={68} height={260} rx={34} fill={C.white} />
+            {/* Sara, presenting. */}
+            <Person x={PRESENTER.x} y={PRESENTER.y - 78} r={44} look={{ skin: "#E0AC8A", hair: "#2B1D16", shirt: "#2F6B5E", scarf: "#7A5BA6", style: "hijab" }} turn={1} body={4.4} />
             {/* Ratings rise from the audience. */}
             {Array.from({ length: 16 }, (_, i) => {
               const h = headAt(Math.floor(random(`sh${i}`) * HEADS.length));
