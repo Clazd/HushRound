@@ -266,7 +266,7 @@ export const Presentations: React.FC = () => {
             <polygon points={`${PRESENTER.x - 40},-20 ${PRESENTER.x + 40},-20 ${PRESENTER.x + 210},${PRESENTER.y + 150} ${PRESENTER.x - 210},${PRESENTER.y + 150}`} fill="url(#cone)" opacity={at(f, [0, 20], [0.4, 1])} />
             <ellipse cx={PRESENTER.x} cy={PRESENTER.y + 140} rx={220} ry={34} fill="#FFF4D6" opacity={0.18} />
             {/* Sara, presenting. */}
-            <Person x={PRESENTER.x} y={PRESENTER.y - 78} r={44} look={{ skin: "#E0AC8A", hair: "#2B1D16", shirt: "#2F6B5E", scarf: "#7A5BA6", style: "hijab" }} turn={1} body={4.4} />
+            <Person x={PRESENTER.x} y={PRESENTER.y - 78} r={44} look={{ skin: "#E0AC8A", hair: "#4A3222", shirt: "#2F6B5E", style: "long" }} turn={1} body={4.4} />
             {/* Ratings rise from the audience. */}
             {Array.from({ length: 16 }, (_, i) => {
               const h = headAt(Math.floor(random(`sh${i}`) * HEADS.length));

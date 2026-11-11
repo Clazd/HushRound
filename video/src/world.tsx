@@ -53,19 +53,18 @@ export const lerpColor = (a: string, b: string, t: number) => {
 
 /* ------------------------------------------------------------------ people */
 
-type Style = "short" | "long" | "hijab" | "ghutra" | "curly";
-export type Look = { skin: string; hair: string; shirt: string; scarf: string; style: Style };
+type Style = "short" | "long" | "curly" | "bun" | "buzz" | "ponytail";
+export type Look = { skin: string; hair: string; shirt: string; style: Style };
 
 const SKINS = ["#F1C6A8", "#E0AC8A", "#C68E6A", "#9C6B4E", "#F5D3B8", "#B97E5B"];
-const HAIRS = ["#2B1D16", "#1E1E24", "#4A3222", "#6B4A2E", "#141418"];
+const HAIRS = ["#2B1D16", "#1E1E24", "#4A3222", "#6B4A2E", "#B07A3E", "#D9B26A", "#8A3B22"];
 const SHIRTS = ["#3B4F8A", "#5A3E7A", "#2F6B5E", "#7A4B3A", "#34557A", "#6B6F8A", "#8A3B4F", "#3E6B8A"];
-const SCARVES = ["#7A5BA6", "#2F6B8A", "#A65B6B", "#4A5A8A", "#8A6A3A", "#2E2E3E"];
-const STYLES: Style[] = ["short", "short", "long", "hijab", "hijab", "ghutra", "curly", "short"];
+const STYLES: Style[] = ["short", "short", "long", "curly", "bun", "buzz", "ponytail", "long"];
 
 /** A student's look, the same every render. */
 export const lookOf = (seed: string): Look => {
   const pick = <T,>(arr: T[], k: string) => arr[Math.floor(random(`${seed}-${k}`) * arr.length)];
-  return { skin: pick(SKINS, "skin"), hair: pick(HAIRS, "hair"), shirt: pick(SHIRTS, "shirt"), scarf: pick(SCARVES, "scarf"), style: pick(STYLES, "style") };
+  return { skin: pick(SKINS, "skin"), hair: pick(HAIRS, "hair"), shirt: pick(SHIRTS, "shirt"), style: pick(STYLES, "style") };
 };
 
 /**
@@ -84,45 +83,42 @@ export const Person: React.FC<{ x: number; y: number; r: number; look: Look; tur
   opacity = 1,
 }) => {
   const t = Math.min(1, Math.max(0, turn));
-  const covered = look.style === "hijab" || look.style === "ghutra";
-  const cover = look.style === "hijab" ? look.scarf : "#F4F4F0";
   const fx = side * r * 0.42; // where the face points
   const slide = (1 - t) * r * 0.9;
+  const hairOpacity = look.style === "buzz" ? 0.75 : 1;
+  const curls = [-0.7, -0.25, 0.25, 0.7];
   return (
     <g opacity={opacity}>
-      {/* Behind the head: long hair. */}
+      {/* Behind the head: long hair, a ponytail. */}
       {look.style === "long" && <rect x={x - r * 0.98} y={y - r * 0.2} width={r * 1.96} height={r * 1.55} rx={r * 0.6} fill={look.hair} />}
+      {look.style === "ponytail" && <ellipse cx={x - side * r * 0.9} cy={y + r * 0.55} rx={r * 0.32} ry={r * 0.75} fill={look.hair} />}
       {/* Body: a standing torso, or shoulders above a seat. */}
       {body > 0 ? (
         <rect x={x - r * 1.25} y={y + r * 0.85} width={r * 2.5} height={r * body} rx={r * 0.9} fill={look.shirt} />
       ) : (
         <ellipse cx={x} cy={y + r * 1.4} rx={r * 1.55} ry={r * 0.88} fill={look.shirt} />
       )}
-      {covered && <ellipse cx={x} cy={y + r * 0.75} rx={r * 1.18} ry={r * 0.85} fill={cover} />}
-      {look.style === "ghutra" && <path d={`M${x - r * 1.15} ${y} L${x - r * 1.35} ${y + r * 1.5} L${x + r * 1.35} ${y + r * 1.5} L${x + r * 1.15} ${y} Z`} fill={cover} />}
       <circle cx={x} cy={y} r={r} fill={look.skin} />
-      {/* Seen from behind: hair, or the scarf. */}
+      {look.style === "bun" && <circle cx={x - side * r * 0.5} cy={y - r * 1.0} r={r * 0.38} fill={look.hair} />}
+      {/* Seen from behind: the back of the head. */}
       <g opacity={1 - t}>
-        {covered ? <circle cx={x} cy={y - r * 0.04} r={r * 1.17} fill={cover} /> : <circle cx={x} cy={y - r * 0.03} r={r * 1.03} fill={look.hair} />}
-        {look.style === "ghutra" && <ellipse cx={x} cy={y - r * 0.38} rx={r * 0.88} ry={r * 0.17} fill="none" stroke="#141418" strokeWidth={r * 0.14} />}
-        {look.style === "curly" && [-0.7, -0.25, 0.25, 0.7].map((k) => <circle key={k} cx={x + k * r} cy={y - r * 0.85} r={r * 0.35} fill={look.hair} />)}
+        <circle cx={x} cy={y - r * 0.03} r={r * 1.03} fill={look.hair} opacity={hairOpacity} />
+        {look.style === "curly" && curls.map((k) => <circle key={k} cx={x + k * r} cy={y - r * 0.85} r={r * 0.35} fill={look.hair} />)}
       </g>
       {/* Facing you: the face slides round. */}
       <g opacity={Math.min(1, t * 1.3)} transform={`translate(${slide} 0)`}>
-        {covered && (
+        <path
+          d={`M${x - r * 1.0 - fx * 0.5} ${y - r * 0.05} A ${r} ${r} 0 0 1 ${x + r * 1.0 - fx * 0.5} ${y - r * 0.05} Q ${x + fx * 0.2} ${look.style === "buzz" ? y - r * 0.75 : y - r * 0.55} ${x - r * 1.0 - fx * 0.5} ${y - r * 0.05} Z`}
+          fill={look.hair}
+          opacity={hairOpacity}
+        />
+        {look.style === "long" && (
           <>
-            <circle cx={x} cy={y - r * 0.04} r={r * 1.17} fill={cover} />
-            <circle cx={x + fx * 0.6} cy={y + r * 0.08} r={r * 0.8} fill={look.skin} />
-            {look.style === "ghutra" && <ellipse cx={x} cy={y - r * 0.68} rx={r * 0.82} ry={r * 0.14} fill="none" stroke="#141418" strokeWidth={r * 0.13} />}
+            <rect x={x - r * 1.02 - fx * 0.5} y={y - r * 0.2} width={r * 0.3} height={r * 1.2} rx={r * 0.15} fill={look.hair} />
+            <rect x={x + r * 0.72 - fx * 0.5} y={y - r * 0.2} width={r * 0.3} height={r * 1.2} rx={r * 0.15} fill={look.hair} />
           </>
         )}
-        {!covered && (
-          <path
-            d={`M${x - r * 1.0 - fx * 0.5} ${y - r * 0.05} A ${r} ${r} 0 0 1 ${x + r * 1.0 - fx * 0.5} ${y - r * 0.05} Q ${x + fx * 0.2} ${y - r * 0.55} ${x - r * 1.0 - fx * 0.5} ${y - r * 0.05} Z`}
-            fill={look.hair}
-          />
-        )}
-        {look.style === "curly" && [-0.7, -0.25, 0.25, 0.7].map((k) => <circle key={k} cx={x + k * r - fx * 0.4} cy={y - r * 0.82} r={r * 0.33} fill={look.hair} />)}
+        {look.style === "curly" && curls.map((k) => <circle key={k} cx={x + k * r - fx * 0.4} cy={y - r * 0.82} r={r * 0.33} fill={look.hair} />)}
         {side > 0 ? (
           <circle cx={x + r * 0.5} cy={y - r * 0.02} r={r * 0.11 * eyes} fill={C.navy} />
         ) : (
