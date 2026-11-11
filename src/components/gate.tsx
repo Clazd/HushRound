@@ -7,7 +7,7 @@
  */
 import { useState } from "react";
 import { Check, Megaphone, MessageCircleQuestion, ThumbsDown, ThumbsUp, X } from "lucide-react";
-import { CommentBox, FlagBanner, formatClock, JoinedCounter, PrimaryButton, PrivacyCheckCard, QRPanel, SecondaryButton, TrustLine } from "@/components/ui";
+import { CommentBox, FlagBanner, formatClock, HomeLink, JoinedCounter, PrimaryButton, PrivacyCheckCard, QRPanel, SecondaryButton, TrustLine } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import type { HostView, RewriteResponse, StudentView } from "@/lib/client/types";
 import { CONFIG } from "@/lib/config";
@@ -105,6 +105,7 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
       <section className="space-y-3 text-center" data-testid="live-finished">
         <h1 className="font-heading text-3xl font-bold">This session has ended</h1>
         <p className="text-fg-muted">Thanks for your questions and votes.</p>
+        <HomeLink className="mt-4" />
       </section>
     );
   }

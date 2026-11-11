@@ -17,7 +17,6 @@ async function phones(browser: Browser, joinUrl: string, n: number, urls: string
 }
 
 async function endEarly(page: Page) {
-  await page.getByTestId("host-controls").click();
   await page.getByTestId("end-early").click();
 }
 

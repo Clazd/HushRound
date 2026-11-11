@@ -67,19 +67,18 @@ test("Phase 1 end to end: create, scan, write, mix, reveal, results, PDF, below-
       await expect(p.getByTestId("preview-bullets")).not.toContainText(/sick/i);
     }
     await p.getByTestId("approve").click();
-    await expect(p.getByText("Your comment is in the mix.")).toBeVisible();
+    await expect(p.getByText("Your comment is in the mix")).toBeVisible();
   }
   // Nothing was sent yet: approved comments stay on the phone until "I'm done".
   for (const s of students) expect(s.doneBodies).toEqual([]);
 
   // ---- SP3: host ends early; everyone taps the same "I'm done".
-  await page.getByTestId("host-controls").click();
   await page.getByTestId("end-early").click();
   await expect(page.getByTestId("closing")).toBeVisible();
   for (const s of students) {
     await expect(s.page.getByTestId("s5")).toBeVisible({ timeout: 10_000 });
     await s.page.getByTestId("im-done").click();
-    await expect(s.page.getByText("Thanks. You're done.")).toBeVisible();
+    await expect(s.page.getByText("Thanks, you're done")).toBeVisible();
   }
   // Writers and non-writers produced identical-size requests to the same endpoint.
   const sizes = students.map((s) => s.doneBodies.map((b) => b.length));
@@ -126,7 +125,6 @@ test("Phase 1 end to end: create, scan, write, mix, reveal, results, PDF, below-
     await p.getByTestId("check-privacy").click();
     await p.getByTestId("approve").click();
   }
-  await page.getByTestId("host-controls").click();
   await page.getByTestId("end-early").click();
   for (const s of students) {
     await expect(s.page.getByTestId("s5")).toBeVisible({ timeout: 10_000 });
@@ -138,9 +136,8 @@ test("Phase 1 end to end: create, scan, write, mix, reveal, results, PDF, below-
 
   // ---- Close & delete.
   page.once("dialog", (d) => d.accept());
-  await page.getByTestId("host-controls").click();
-  await page.getByRole("menuitem", { name: /Close & delete now/ }).click();
-  await expect(page.getByText("Session closed and deleted.")).toBeVisible();
+  await page.getByTestId("host-close").click();
+  await expect(page.getByText("Session closed and deleted")).toBeVisible();
   await expect(students[0].page.getByTestId("session-ended")).toBeVisible({ timeout: 10_000 });
   const gone = await page.request.get(`/api/sessions/${sessionId}/host`, { headers: { authorization: `Bearer ${hostKey}` } });
   expect(gone.status()).toBe(404);

@@ -8,7 +8,7 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Copy, Eye, Trash2, TriangleAlert } from "lucide-react";
 import QRCode from "qrcode";
-import { JoinedCounter, PrimaryButton, SecondaryButton, ThemeRoot } from "@/components/ui";
+import { HomeLink, JoinedCounter, PrimaryButton, SecondaryButton, ThemeRoot } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { usePoll } from "@/lib/client/hooks";
 import { hostKeyStore } from "@/lib/client/storage";
@@ -71,6 +71,7 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
         {state === "forbidden" && <p>The host key on this device doesn&apos;t match this session.</p>}
         {state === "ended" && <p>This session has ended and its data is deleted.</p>}
         {state === "deleted" && <p data-testid="deleted">Session closed. Everything is deleted.</p>}
+        {state !== "ok" && <HomeLink />}
 
         {state === "ok" && view && (
           <>

@@ -9,7 +9,7 @@
  */
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
-import { Download, ExternalLink, Menu, Pause, Play, SkipForward, Trash2, X, RotateCcw } from "lucide-react";
+import { Download, House, KeyRound, Pause, Play, SkipForward, Trash2, RotateCcw } from "lucide-react";
 import { Reveal } from "@/components/Reveal";
 import {
   BelowKNotice,
@@ -131,7 +131,7 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
       paused={r.paused}
       canPause={r.phase === "writing" && localPhase === "writing" && !view.sealed}
       canEnd={r.phase === "writing" || (r.phase === "live" && !view.live?.ended && !view.gate?.ended)}
-      endLabel={view.settings.mode === "live" ? "End live session" : view.sealed ? "Stop collecting" : "End round early"}
+      endLabel={view.settings.mode === "live" ? "End session" : view.sealed ? "Stop collecting" : "End round"}
       busy={busy}
       onPause={() => act(r.paused ? "resume" : "pause")}
       onEnd={() => act("end")}
@@ -322,50 +322,41 @@ function HostCornerMenu(props: {
   onHostMenu: () => void;
   onClose: () => void;
 }) {
-  const item = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left hover:bg-raised disabled:opacity-50";
+  // Always-visible controls: an icon and a short word each, instead of a hidden list.
+  const btn =
+    "inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-base font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50";
   return (
-    <div className="relative">
-      <button
-        type="button"
-        aria-label={props.open ? "Close host controls" : "Host controls"}
-        aria-expanded={props.open}
-        onClick={() => props.setOpen(!props.open)}
-        className="grid size-12 place-items-center rounded-full border border-line bg-surface text-fg-muted hover:text-fg"
-        data-testid="host-controls"
-      >
-        {props.open ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
-      </button>
-      {props.open && (
-        <div className="absolute right-0 top-14 z-30 w-72 rounded-[var(--radius-card)] border border-line bg-surface p-2 elevated" role="menu">
-          {props.canPause && (
-            <button role="menuitem" className={item} onClick={props.onPause} disabled={props.busy}>
-              {props.paused ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />}
-              {props.paused ? "Resume" : "Pause"}
-            </button>
-          )}
-          {props.canEnd && (
-            <button role="menuitem" className={item} onClick={props.onEnd} disabled={props.busy} data-testid="end-early">
-              <SkipForward aria-hidden className="size-4" /> {props.endLabel}
-            </button>
-          )}
-          <button role="menuitem" className={item} onClick={props.onHostMenu}>
-            <ExternalLink aria-hidden className="size-4" /> Host menu (opens off-screen)
-          </button>
-          <button role="menuitem" className={item} onClick={props.onClose}>
-            <Trash2 aria-hidden className="size-4" /> Close &amp; delete now
-          </button>
-        </div>
+    <nav className="flex flex-wrap items-center justify-end gap-2" aria-label="Host controls" data-testid="host-toolbar">
+      {props.canPause && (
+        <button type="button" className={btn} onClick={props.onPause} disabled={props.busy} data-testid="pause">
+          {props.paused ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />}
+          {props.paused ? "Resume" : "Pause"}
+        </button>
       )}
-    </div>
+      {props.canEnd && (
+        <button type="button" className={btn} onClick={props.onEnd} disabled={props.busy} data-testid="end-early">
+          <SkipForward aria-hidden className="size-4" /> {props.endLabel}
+        </button>
+      )}
+      <button type="button" className={btn} onClick={props.onHostMenu} title="Opens on your own screen, not the projector" data-testid="open-host-menu">
+        <KeyRound aria-hidden className="size-4" /> Host menu
+      </button>
+      <button type="button" className={btn} onClick={props.onClose} data-testid="host-close">
+        <Trash2 aria-hidden className="size-4" /> Close
+      </button>
+      <Link href="/" className={btn} data-testid="home">
+        <House aria-hidden className="size-4" /> Home
+      </Link>
+    </nav>
   );
 }
 
 function ProjectorMessage({ status }: { status: Status }) {
   const text: Record<string, [string, string]> = {
-    "no-key": ["This screen needs the host key.", "Open the backup link from your host menu on this device."],
-    forbidden: ["This host key doesn't match.", "Open the backup link from your host menu on this device."],
-    ended: ["This session has ended.", "All of its data has been deleted."],
-    deleted: ["Session closed and deleted.", "Everything from this session is gone."],
+    "no-key": ["This screen needs the host key", "Open the backup link from your host menu on this device."],
+    forbidden: ["This host key doesn't match", "Open the backup link from your host menu on this device."],
+    ended: ["This session has ended", "All of its data has been deleted."],
+    deleted: ["Session closed and deleted", "Everything from this session is gone."],
   };
   const [title, sub] = text[status] ?? ["", ""];
   return (

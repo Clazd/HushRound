@@ -18,6 +18,7 @@ import {
   BelowKNotice,
   CommentBox,
   FlagBanner,
+  HomeLink,
   ImDoneButton,
   JoinedCounter,
   SEALED_TRUST_LINE,
@@ -241,10 +242,11 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
             {status === "ended" ? "Everything from it has been deleted." : "Scan the QR code on the screen to join."}
           </p>
           {status === "no-token" && (
-            <Link href="/join" className="font-semibold text-accent-text underline">
+            <Link href="/join" className="block font-semibold text-accent-text underline">
               Type a code instead
             </Link>
           )}
+          <HomeLink className="mt-4" />
         </div>
       </Shell>
     );
@@ -276,8 +278,9 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
     return (
       <Shell header={header}>
         <section className="space-y-3 text-center" data-testid={hasSent ? "sealed-sent" : "sealed-closed"}>
-          <h1 className="font-heading text-3xl font-bold">{hasSent ? "Sealed. Thank you." : "Collection has closed"}</h1>
+          <h1 className="font-heading text-3xl font-bold">{hasSent ? "Sealed, thank you" : "Collection has closed"}</h1>
           <p className="text-fg-muted">{sealedRule(view.sealed.unsealAfter)}</p>
+          <HomeLink className="mt-4" />
         </section>
       </Shell>
     );
@@ -308,7 +311,7 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
         <section className="space-y-6 text-center" data-testid="s5">
           {hasSent || pending.current ? (
             <>
-              <h1 className="font-heading text-3xl font-bold">Thanks. You&apos;re done.</h1>
+              <h1 className="font-heading text-3xl font-bold">Thanks, you&apos;re done</h1>
               <p className="text-fg-muted">
                 {view.mode === "presentations"
                   ? "The presenter gets everyone's feedback together."
@@ -355,7 +358,9 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
   if (phase === "below_k") {
     return (
       <Shell header={header}>
-        <BelowKNotice k={view.k} />
+        <BelowKNotice k={view.k}>
+          <HomeLink />
+        </BelowKNotice>
       </Shell>
     );
   }
@@ -379,8 +384,7 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
     <div className="flex items-center gap-4">
       <TimerRing remainingMs={writingLeft} totalMs={view.timerSec * 1000} paused={r.paused} />
       <p className="text-sm text-fg-muted">
-        {r.label ? `Feedback for ${r.label}. ` : `Round ${r.n}. `}
-        If fewer than {view.k} people write, nothing is shown and every comment is deleted.
+        {r.label ? `Feedback for ${r.label}. ` : ""}Shown only if at least {view.k} people write.
       </p>
     </div>
   );
@@ -519,7 +523,7 @@ function InTheMix({
           </motion.div>
         )}
       </div>
-      <h1 className="text-center font-heading text-2xl font-bold">Your comment is in the mix.</h1>
+      <h1 className="text-center font-heading text-2xl font-bold">Your comment is in the mix</h1>
       <p className="text-center text-fg-muted">You can&apos;t tell which star is yours, and neither can anyone else.</p>
       {timer}
       <SecondaryButton full onClick={onEdit}>

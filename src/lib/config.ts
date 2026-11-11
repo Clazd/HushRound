@@ -13,6 +13,8 @@ export const CONFIG = {
   sessionTtlSec: 24 * 60 * 60,
   /** §7 Join: rotating code, changes every ~30 s. */
   joinCodeWindowSec: 30,
+  /** How long a code keeps working after it leaves the screen. */
+  joinCodeGraceSec: 120,
   joinCodeLength: 6,
   /** After the writing timer ends, everyone gets this long to tap "I'm done" (F3). */
   closingGraceSec: intEnv("HUSHROUND_GRACE_SEC", 20),

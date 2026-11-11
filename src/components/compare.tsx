@@ -50,7 +50,7 @@ export function CompareResult({ outcome }: { outcome: CompareOutcome }) {
         </>
       ) : outcome.items.length === 0 ? (
         <p className="font-heading text-3xl font-bold" data-testid="compare-none">
-          No topic in common.
+          No topic in common
         </p>
       ) : (
         <>

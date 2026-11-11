@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Copy, GitCompare, Trash2 } from "lucide-react";
-import { PrimaryButton, SecondaryButton, ThemeRoot } from "@/components/ui";
+import { HomeLink, PrimaryButton, SecondaryButton, ThemeRoot } from "@/components/ui";
 import { CompareResult, TopicPicker } from "@/components/compare";
 import { api } from "@/lib/client/api";
 import { compareOutcome, type CompareLocal, type CompareOutcome, guestAnswer, ownerFinish } from "@/lib/client/compare";
@@ -123,6 +123,7 @@ export default function ComparePage({ params }: { params: Promise<{ id: string }
         )}
         {state === "gone" && <p>This comparison has expired or was deleted.</p>}
         {state === "deleted" && <p data-testid="compare-deleted">Deleted.</p>}
+        {(state === "deleted" || state === "gone") && <HomeLink />}
         {state === "forbidden" && <p>This link was already used by someone else.</p>}
 
         {state === "ok" && view && (

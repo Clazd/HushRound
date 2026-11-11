@@ -270,7 +270,9 @@ export async function currentJoinCode(
   const w = Math.floor(now / windowMs);
   const code = joinCodeFor(doc.joinSeed, w);
   const rotatesAt = (w + 1) * windowMs;
-  const expireAt = Math.min(expSec(doc), Math.ceil((rotatesAt + windowMs) / 1000));
+  // A code keeps working for a while after it leaves the screen (students scan late,
+  // or scan a code that changed a second ago), then stops: forwarded codes still expire.
+  const expireAt = Math.min(expSec(doc), Math.ceil((rotatesAt + CONFIG.joinCodeGraceSec * 1000) / 1000));
   const existing = await store.get(K.joinCode(code));
   if (!existing) await store.set(K.joinCode(code), doc.id, expireAt, { nx: true });
   return { code, rotatesAt };

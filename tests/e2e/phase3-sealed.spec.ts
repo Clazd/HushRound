@@ -76,7 +76,6 @@ test("SP9 + SP10: sealed course feedback, opened early by professor + class rep"
   expect(new Set(bodies).size).toBe(1);
 
   // Stop collecting from the projector's corner menu.
-  await page.getByTestId("host-controls").click();
   await page.getByTestId("end-early").click();
   await expect(page.getByTestId("sealed-closed")).toBeVisible();
   await page.getByTestId("open-results-link").click();

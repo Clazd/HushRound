@@ -3,7 +3,7 @@
 /** Phase 2 student pieces: S6 co-sign, S7 live signals, S8 rubric, the F14 context question. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CloudFog, Gauge, Star } from "lucide-react";
-import { CoSignToggle, TagChip, formatClock } from "@/components/ui";
+import { CoSignToggle, HomeLink, TagChip, formatClock } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import type { StudentView } from "@/lib/client/types";
 import { CONFIG } from "@/lib/config";
@@ -129,6 +129,7 @@ export function LiveSignals({ id, view, headers, now, onRefresh }: { id: string;
       <section className="space-y-3 text-center" data-testid="live-finished">
         <h1 className="font-heading text-3xl font-bold">Updates have finished</h1>
         <p className="text-fg-muted">Thanks for your signals.</p>
+        <HomeLink className="mt-4" />
       </section>
     );
   }

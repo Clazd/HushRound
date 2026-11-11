@@ -73,7 +73,7 @@ describe("SP1: sessions, joining, expiry", () => {
     expect(await store.keys(`s:${doc.id}`)).toEqual([]);
   });
 
-  it("join codes rotate every 30 s and stop working about one window later", async () => {
+  it("join codes rotate every 30 s, keep working 2 minutes after leaving the screen, then stop", async () => {
     const { doc } = await newSession();
     const a = await currentJoinCode(doc, clock, store);
     expect(a.code).toMatch(/^[A-Z2-9]{6}$/);
@@ -82,7 +82,10 @@ describe("SP1: sessions, joining, expiry", () => {
     clock = a.rotatesAt + 1;
     const b = await currentJoinCode(doc, clock, store);
     expect(b.code).not.toBe(a.code);
-    clock += CONFIG.joinCodeWindowSec * 1000 + 1000;
+    // Scanned a little late: still the same session.
+    clock += (CONFIG.joinCodeGraceSec - 10) * 1000;
+    expect((await resolveJoinCode(a.code, store))?.id).toBe(doc.id);
+    clock += 11_000;
     expect(await resolveJoinCode(a.code, store)).toBeNull();
     expect(await resolveJoinCode("NOPE00", store)).toBeNull();
   });

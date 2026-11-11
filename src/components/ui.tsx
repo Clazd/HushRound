@@ -17,7 +17,12 @@ import {
   Users,
   Check,
   Moon,
+  House,
+  Shuffle,
+  Trash2,
+  UserX,
 } from "lucide-react";
+import Link from "next/link";
 import { type ButtonHTMLAttributes, type ReactNode, useEffect, useMemo, useState } from "react";
 import { qrSvgWithLogo } from "@/lib/qr";
 import type { Released } from "@/lib/privacy/release";
@@ -70,19 +75,47 @@ export function SecondaryButton({ className = "", size = "md", full, children, .
   );
 }
 
+/** Way back to the home page, shown on every screen where a session or round has ended. */
+export function HomeLink({ className = "" }: { className?: string }) {
+  return (
+    <Link
+      href="/"
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-line-strong px-6 font-heading font-semibold text-fg transition-colors hover:bg-raised ${className}`}
+      data-testid="back-home"
+    >
+      <House aria-hidden className="size-4" /> Back to home
+    </Link>
+  );
+}
+
 // ---------------------------------------------------------------- trust line
 
+const TRUST_ICONS: [RegExp, LucideIcon][] = [
+  [/name/i, UserX],
+  [/mixed/i, Shuffle],
+  [/deleted/i, Trash2],
+  [/locked|sealed/i, Lock],
+];
+
+/** The three promises, each with its own icon (no box around them, so it never looks like an empty field). */
 export function TrustLine({ large = false, text = TRUST_LINE }: { large?: boolean; text?: string }) {
+  const items = text.split(" · ");
   return (
-    <p
-      className={`inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-1.5 text-fg-muted ${
-        large ? "text-2xl" : "text-sm"
-      }`}
+    <ul
+      className={`flex flex-wrap items-center gap-x-5 gap-y-1 text-fg-muted ${large ? "text-2xl" : "text-sm"}`}
+      aria-label="Your privacy"
       data-testid="trust-line"
     >
-      <Lock aria-hidden className={large ? "size-6" : "size-4"} />
-      <span>{text}</span>
-    </p>
+      {items.map((item) => {
+        const Icon = TRUST_ICONS.find(([re]) => re.test(item))?.[1] ?? Lock;
+        return (
+          <li key={item} className="inline-flex items-center gap-1.5">
+            <Icon aria-hidden className={`shrink-0 text-accent-text ${large ? "size-6" : "size-4"}`} />
+            <span>{item}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -441,7 +474,7 @@ export function BelowKNotice({ k, large = false, children }: { k: number; large?
     <section className={`mx-auto max-w-3xl rounded-[var(--radius-card)] bg-surface text-center ${large ? "p-16" : "p-8"}`} data-testid="below-k">
       <Moon aria-hidden className={`mx-auto mb-4 text-fg-muted ${large ? "size-16" : "size-10"}`} />
       <h2 className={`font-heading font-bold ${large ? "text-[64px] leading-tight" : "text-2xl"}`}>
-        Not enough responses to show.
+        Not enough responses to show
       </h2>
       <p className={`mt-3 text-fg-muted ${large ? "text-3xl" : "text-base"}`}>
         Fewer than {k} people wrote, so nothing is shown and this round was deleted.

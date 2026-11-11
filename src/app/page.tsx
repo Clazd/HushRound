@@ -23,7 +23,7 @@ export default function Home() {
           <p data-testid="brand">
             <Wordmark size={36} />
           </p>
-          <h1 className="font-heading text-4xl font-bold leading-tight md:text-6xl">Say it straight. Stay unseen.</h1>
+          <h1 className="font-heading text-4xl font-bold leading-tight md:text-6xl">Say it straight. Stay unseen</h1>
           <p className="max-w-2xl text-lg text-fg-muted">
             Anonymous classroom feedback. Students scan a code and write. Nobody can tell who said what.
           </p>

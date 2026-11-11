@@ -38,6 +38,12 @@ export const hostKeyStore = {
   clear: (id: string) => remove(`hr:host:${id}`),
 };
 
+/** Which session a join code led to on this device, so an old code still brings a joined phone back. */
+export const joinCodeStore = {
+  get: (code: string) => get(`hr:code:${code.toUpperCase()}`),
+  set: (code: string, sessionId: string) => set(`hr:code:${code.toUpperCase()}`, sessionId),
+};
+
 export const deviceTokenStore = {
   get: (id: string) => get(`hr:dev:${id}`),
   set: (id: string, token: string) => set(`hr:dev:${id}`, token),
