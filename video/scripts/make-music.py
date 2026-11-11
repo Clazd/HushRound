@@ -2,15 +2,15 @@
 Original score for the HushRound demo, synthesised from scratch (no samples,
 no licences). Cue points follow the scene table in src/theme.ts.
 
-  python3 scripts/make-music.py   ->  public/music.wav  (68 s, 44.1 kHz stereo)
+  python3 scripts/make-music.py   ->  public/music.wav  (53 s, 44.1 kHz stereo)
   ffmpeg -i public/music.wav -b:a 192k public/music.mp3   (the video uses the mp3)
 
 Story:
-  0-13 s   a quiet room: low B minor drone, a slow heartbeat, a thin shimmer
-  13-31 s  the voice: a plucked arpeggio rises (Bm G D A), soft bells
-  31 s     the logo: a soft boom and a warm D major swell with a chime
-  38-59 s  the modes: a light beat, bass, whooshes at each mode
-  59-68 s  the end: pad, last chime, fade
+  0-10 s   a quiet room: low B minor drone, a slow heartbeat, a thin shimmer
+  10-24 s  the voice: a plucked arpeggio rises (Bm G D A), soft bells
+  24 s     the logo: a soft boom and a warm D major swell with a chime
+  29-44 s  the modes: a light beat, bass, whooshes at each mode
+  44-53 s  the end: pad, chimes on "HushRound" and "stay unseen", fade
 """
 import wave
 from pathlib import Path
@@ -18,8 +18,8 @@ from pathlib import Path
 import numpy as np
 
 SR = 44100
-SCENES = [7, 6, 8, 10, 7, 7, 7, 7, 9]  # seconds, same order as SCENES in theme.ts
-CUES = np.cumsum([0] + SCENES)  # 0 7 13 21 31 38 45 52 59 68
+SCENES = [f / 30 for f in (168, 138, 192, 231, 129, 165, 147, 162, 270)]  # SCENES in theme.ts, in seconds
+CUES = np.cumsum([0] + SCENES)  # 0 5.6 10.2 16.6 24.3 28.6 34.1 39.0 44.4 53.4
 LENGTH = float(CUES[-1])
 N = int(LENGTH * SR)
 rng = np.random.default_rng(7)
@@ -163,7 +163,7 @@ while t0 + i * bar < C4 - 0.3:
     for j, p in enumerate(pattern):
         pluck(tones[p] + 12, s + j * BEAT / 2, gain=0.07 + 0.012 * min(i, 6), pan=-0.35 if j % 2 else 0.35)
     i += 1
-for k, (m, s) in enumerate([(78, C3 + 0.4), (81, C3 + 1.1), (83, C3 + 1.8)]):  # three named voices
+for k, (m, s) in enumerate([(78, C3 + 2.1), (81, C3 + 2.45), (83, C3 + 2.8)]):  # three named voices
     bell(m, s, gain=0.05, pan=(-0.5, 0, 0.5)[k])
 whoosh(C4 - 2.0, dur=2.0, gain=0.2)
 
@@ -190,7 +190,7 @@ while s < C8 - 0.2:
     i += 1
 for cue in (C5, C6, C7):
     whoosh(cue - 0.7, dur=1.0, gain=0.16)
-for cue, m in ((C5 + 4.2, 81), (C6 + 5.0, 83), (C7 + 4.4, 86)):  # each mode's "arrival"
+for cue, m in ((C5 + 4.0, 81), (C6 + 2.6, 83), (C7 + 3.6, 86)):  # each mode's "arrival"
     bell(m, cue, gain=0.07)
 
 # 7. The end (59-68 s).
@@ -198,6 +198,8 @@ pad([38, 50, 57, 62, 66, 69], C8, C9 - C8, gain=0.14, attack=0.4, release=4.5, b
 bell(86, C8 + 0.2, gain=0.1)
 bell(90, C8 + 0.9, gain=0.05, pan=0.4)
 bell(74, C8 + 1.6, gain=0.05, pan=-0.4)
+bell(86, C8 + 3.55, gain=0.08)  # "HushRound"
+bell(93, C8 + 6.0, gain=0.06)  # "stay unseen"
 
 # ------------------------------------------------------------------ space and master
 def reverb(x: np.ndarray, seed: int) -> np.ndarray:

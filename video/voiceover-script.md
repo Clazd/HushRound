@@ -10,19 +10,9 @@ Target length: about 60 seconds (the video is 68 s). A calm, warm voice works be
 
 ---
 
-## Where each line lands (for syncing)
+## Synced
 
-| Video time | Scene | Line starts with |
-|---|---|---|
-| 0–7 s | Silence | "Every class has that one question" |
-| 7–13 s | Seen (spotlight) | "Because asking means" |
-| 13–21 s | Two people | "On one side, the class" |
-| 21–31 s | The voice | "HushRound closes that gap" |
-| 31–38 s | Logo | "This is HushRound" |
-| 38–45 s | Live questions | "During class" |
-| 45–52 s | After class | "After class" |
-| 52–59 s | Presentations | "On presentation day" |
-| 59–68 s | Outro | "Honest feedback, from every seat" |
-
-When the MP3 is ready, put it at `public/voiceover.mp3`. The scene lengths in `src/theme.ts` will be
-retimed to the voice, and the music ducks under it (`withVoiceover: true`).
+The recorded voice (`public/voiceover.mp3`, 50.7 s) starts 1 s into the video. Each scene in
+`src/theme.ts` starts just before its line, and the key moments land on their words: "the class",
+"the professor", "a gap", "disappears", "reaches the screen", "same moment", "only the presenter",
+"scan", "speak", "stay unseen". The music sits under the voice and comes back up for the last chime.

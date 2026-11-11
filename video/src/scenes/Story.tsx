@@ -16,15 +16,15 @@ const Seat: React.FC<{ x: number; y: number; r?: number; fill?: string; opacity?
 export const Silence: React.FC = () => {
   const f = useCurrentFrame();
   const asker = SEATS[ASKER];
-  const lit = at(f, [100, 116, 158, 178], [0, 1, 1, 0]);
-  const tryWave = at(f, [112, 134, 150, 168], [0, 1, 1, 0]);
+  const lit = at(f, [84, 96, 138, 156], [0, 1, 1, 0]);
+  const tryWave = at(f, [92, 110, 126, 146], [0, 1, 1, 0]);
   return (
     <AbsoluteFill>
       <Backdrop />
       <Stage cx={CX} cy={CY} size={SIZE}>
-        <Round draw={at(f, [0, 50], [0, 1])} opacity={at(f, [26, 70], [0, 1])} />
+        <Round draw={at(f, [0, 40], [0, 1])} opacity={at(f, [20, 56], [0, 1])} />
         {SEATS.map((s, i) => {
-          const t = 40 + random(`seat${i}`) * 50;
+          const t = 24 + random(`seat${i}`) * 40;
           return <Seat key={i} x={s.x} y={s.y} opacity={at(f, [t, t + 14], [0, 0.85])} r={1.35 * at(f, [t, t + 14], [0.4, 1], Easing.out(Easing.back(2)))} />;
         })}
         <Seat x={asker.x} y={asker.y} fill={C.amber} opacity={lit} r={1.35 + 0.5 * lit} />
@@ -38,7 +38,7 @@ export const Silence: React.FC = () => {
           opacity={tryWave}
         />
       </Stage>
-      <Caption from={36} to={SCENES.silence}>Every class has questions no one asks</Caption>
+      <Caption from={100} to={SCENES.silence}>The one question nobody asks</Caption>
     </AbsoluteFill>
   );
 };
@@ -47,10 +47,10 @@ export const Silence: React.FC = () => {
 export const Seen: React.FC = () => {
   const f = useCurrentFrame();
   const asker = SEATS[ASKER];
-  const sx = at(f, [0, 70, 96], [8, 46, asker.x]);
-  const sy = at(f, [0, 70, 96], [26, 40, asker.y]);
-  const found = at(f, [96, 110], [0, 1]);
-  const shrink = at(f, [112, 150], [1, 0.45]);
+  const sx = at(f, [0, 34, 48], [8, 46, asker.x]);
+  const sy = at(f, [0, 34, 48], [26, 40, asker.y]);
+  const found = at(f, [48, 60], [0, 1]);
+  const shrink = at(f, [98, 124], [1, 0.45]);
   return (
     <AbsoluteFill>
       <Backdrop />
@@ -67,7 +67,7 @@ export const Seen: React.FC = () => {
         </defs>
         <Round />
         {/* The room darkens as the light comes on. */}
-        <circle cx={32} cy={32} r={31} fill="#050A1A" opacity={at(f, [0, 30], [0, 0.45])} />
+        <circle cx={32} cy={32} r={31} fill="#050A1A" opacity={at(f, [0, 20], [0, 0.45])} />
         {SEATS.map((s, i) => {
           // Everyone leans, very slightly, towards the one in the light.
           const lean = i === ASKER ? 0 : found * 0.06;
@@ -75,10 +75,10 @@ export const Seen: React.FC = () => {
         })}
         <Seat x={asker.x} y={asker.y} fill={C.amber} r={1.35 * (1 + 0.4 * found) * shrink + 0.01} opacity={0.4 + 0.6 * found} />
         <g clipPath="url(#room)">
-          <circle cx={sx} cy={sy} r={9} fill="url(#spot)" opacity={at(f, [8, 28, 150, 176], [0, 1, 1, 0])} />
+          <circle cx={sx} cy={sy} r={9} fill="url(#spot)" opacity={at(f, [4, 18, 112, 134], [0, 1, 1, 0])} />
         </g>
       </Stage>
-      <Caption from={20} to={SCENES.seen}>Because speaking up means being seen</Caption>
+      <Caption from={42} to={SCENES.seen}>30 heads turn around. At once</Caption>
     </AbsoluteFill>
   );
 };
@@ -93,8 +93,9 @@ const stemSlot = (i: number) => {
 /** 3. The students gather into one stem: the class. The professor rises opposite. A gap between them. */
 export const TwoPeople: React.FC = () => {
   const f = useCurrentFrame();
-  const solid = at(f, [86, 112], [0, 1]);
-  const labels = at(f, [126, 150], [0, 1]);
+  const solid = at(f, [40, 56], [0, 1]);
+  const labelClass = at(f, [38, 52], [0, 1]);
+  const labelProf = at(f, [92, 106], [0, 1]);
   return (
     <AbsoluteFill>
       <Backdrop />
@@ -102,19 +103,19 @@ export const TwoPeople: React.FC = () => {
         <Round />
         {SEATS.map((s, i) => {
           const d = random(`gather${i}`) * 26;
-          const p = at(f, [6 + d, 60 + d], [0, 1]);
+          const p = at(f, [d * 0.5, 34 + d * 0.5], [0, 1]);
           const t = stemSlot(i);
           return <Seat key={i} x={s.x + (t.x - s.x) * p} y={s.y + (t.y - s.y) * p} fill={i === ASKER ? C.amber : C.muted} opacity={0.85 * (1 - solid)} r={1.2} />;
         })}
-        <Stems left={solid} right={at(f, [40, 60], [0, 1])} rightGrow={at(f, [60, 118], [0, 1], Easing.out(Easing.back(1.4)))} />
+        <Stems left={solid} right={at(f, [66, 76], [0, 1])} rightGrow={at(f, [72, 104], [0, 1], Easing.out(Easing.back(1.4)))} />
         {/* The gap. */}
-        <line x1={28.5} x2={35.5} y1={32} y2={32} stroke={C.muted} strokeWidth={0.35} strokeDasharray="0.8 0.8" opacity={at(f, [150, 170], [0, 0.8])} />
+        <line x1={28.5} x2={35.5} y1={32} y2={32} stroke={C.muted} strokeWidth={0.35} strokeDasharray="0.8 0.8" opacity={at(f, [134, 150], [0, 0.8])} />
       </Stage>
       <AbsoluteFill style={{ fontFamily: FONT, fontSize: 48, fontWeight: 700, color: C.muted }}>
-        <div style={{ position: "absolute", right: 1920 - (CX - SIZE / 2) + 40, top: CY - 30, opacity: labels, textAlign: "right" }}>The class</div>
-        <div style={{ position: "absolute", left: CX + SIZE / 2 + 40, top: CY - 30, opacity: labels }}>The professor</div>
+        <div style={{ position: "absolute", right: 1920 - (CX - SIZE / 2) + 40, top: CY - 30, opacity: labelClass, textAlign: "right" }}>The class</div>
+        <div style={{ position: "absolute", left: CX + SIZE / 2 + 40, top: CY - 30, opacity: labelProf }}>The professor</div>
       </AbsoluteFill>
-      <Caption from={140} to={SCENES.two}>Between them, there is a gap</Caption>
+      <Caption from={132} to={SCENES.two}>And in between… a gap</Caption>
     </AbsoluteFill>
   );
 };
@@ -125,12 +126,12 @@ const LANES = [25, 32, 39];
 /** 4. Voices leave the class with names on them. In the middle they mix: the names fall away, one voice arrives. */
 export const TheVoice: React.FC = () => {
   const f = useCurrentFrame();
-  const ring = at(f, [56, 80, 170, 190], [0, 1, 1, 0]);
-  const merged = at(f, [140, 188], [0, 1]);
-  const received = at(f, [196, 212, 260, 290], [0, 1, 1, 0.4]);
+  const ring = at(f, [100, 116, 186, 200], [0, 1, 1, 0]);
+  const merged = at(f, [182, 208], [0, 1]);
+  const received = at(f, [206, 216, 226, 231], [0, 1, 1, 0.6]);
   // Lean in on the gap where the voices travel, then step back.
-  const zoom = at(f, [0, 40, 186, 226], [SIZE, 1500, 1500, SIZE]);
-  const zy = at(f, [0, 40, 186, 226], [CY, 540, 540, CY]);
+  const zoom = at(f, [0, 30, 196, 226], [SIZE, 1300, 1300, SIZE]);
+  const zy = at(f, [0, 30, 196, 226], [CY, 540, 540, CY]);
   return (
     <AbsoluteFill>
       <Backdrop />
@@ -150,19 +151,19 @@ export const TheVoice: React.FC = () => {
           opacity={ring * 0.8}
         />
         {NAMES.map((name, i) => {
-          const start = 14 + i * 16;
-          const go = at(f, [start, start + 70], [0, 1]);
-          const into = at(f, [120, 160], [0, 1]);
+          const start = 62 + i * 10;
+          const go = at(f, [start, start + 50], [0, 1]);
+          const into = at(f, [126, 158], [0, 1]);
           const x = STEM_L.x + STEM_L.w + 0.6 + go * 1.2 - into * 0;
           const y = LANES[i] + (32 - LANES[i]) * into;
           const len = 4.5 * go * (1 - into * 0.7);
           return (
-            <g key={name} opacity={at(f, [start, start + 10, 150, 168], [0, 1, 1, 0])}>
+            <g key={name} opacity={at(f, [start, start + 10, 188, 202], [0, 1, 1, 0])}>
               <path d={sinePath(x, y, len, 0.9, -f / 2.5 + i, 1.5)} fill="none" stroke={C.amber} strokeWidth={0.7} strokeLinecap="round" />
               {/* The name, letter by letter: in the ring, each letter drifts off and fades. */}
               <text x={x + 0.2} y={y - 2.2} fontFamily={FONT} fontWeight={700} fontSize={2.3} fill={C.text}>
                 {name.split("").map((ch, j) => {
-                  const scatter = at(f, [86 + j * 4, 120 + j * 4], [0, 1]);
+                  const scatter = at(f, [166 + j * 3, 192 + j * 3], [0, 1]);
                   return (
                     <tspan key={j} dx={j === 0 ? 0 : 0.05} dy={j === 0 ? -scatter * 3 * random(`n${i}${j}`) : 0} opacity={1 - scatter}>
                       {ch}
@@ -187,7 +188,7 @@ export const TheVoice: React.FC = () => {
           opacity={received}
         />
       </Stage>
-      <Caption from={204} to={SCENES.voice}>HushRound carries the voice. Not the name</Caption>
+      <Caption from={116} to={SCENES.voice}>Your words, mixed. Your name, gone</Caption>
     </AbsoluteFill>
   );
 };

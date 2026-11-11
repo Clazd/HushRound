@@ -3,7 +3,10 @@ import { Audio } from "@remotion/media";
 import { AbsoluteFill, Series, interpolate, staticFile } from "remotion";
 import { AfterClass, LiveQuestions, LogoReveal, Outro, Presentations } from "./scenes/Brand";
 import { Seen, Silence, TheVoice, TwoPeople } from "./scenes/Story";
-import { SCENES, TOTAL } from "./theme";
+import { SCENES, TOTAL, VO_OFFSET } from "./theme";
+
+/** Where the voice ends (50.7 s of speech). */
+const VO_END = VO_OFFSET + Math.round(50.7 * 30);
 
 export type DemoProps = { withVoiceover: boolean };
 
@@ -43,10 +46,15 @@ export const Demo: React.FC<DemoProps> = ({ withVoiceover }) => (
     <Audio
       src={staticFile("music.mp3")}
       volume={(f) =>
-        (withVoiceover ? 0.35 : 0.9) *
-        interpolate(f, [0, 20, TOTAL - 40, TOTAL], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        withVoiceover
+          ? // Full before the first word, under the voice while it speaks, back up for the last chime.
+            interpolate(f, [0, 12, VO_OFFSET - 6, VO_OFFSET + 6, VO_END, VO_END + 12, TOTAL - 24, TOTAL], [0, 0.85, 0.85, 0.28, 0.28, 0.75, 0.75, 0], {
+              extrapolateLeft: "clamp",
+              extrapolateRight: "clamp",
+            })
+          : 0.9 * interpolate(f, [0, 20, TOTAL - 40, TOTAL], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
       }
     />
-    {withVoiceover && <Audio src={staticFile("voiceover.mp3")} />}
+    {withVoiceover && <Audio src={staticFile("voiceover.mp3")} from={VO_OFFSET} />}
   </AbsoluteFill>
 );

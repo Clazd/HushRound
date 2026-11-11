@@ -9,15 +9,15 @@ const ease = Easing.bezier(0.16, 1, 0.3, 1);
 /** 5. Everything settles into the mark. The wave starts to talk. */
 export const LogoReveal: React.FC = () => {
   const f = useCurrentFrame();
-  const cy = at(f, [24, 66], [470, 400]);
-  const size = at(f, [24, 66], [640, 500]);
+  const cy = at(f, [0, 26], [470, 400]);
+  const size = at(f, [0, 26], [640, 500]);
   return (
     <AbsoluteFill>
       <Backdrop />
       <Stage cx={960} cy={cy} size={size}>
         <Round />
         <Stems />
-        <Wave f={f < 30 ? 1 : voiceFactor(f - 30, "reveal")} />
+        <Wave f={f < 8 ? 1 : voiceFactor(f - 8, "reveal")} />
       </Stage>
       <AbsoluteFill style={{ alignItems: "center", fontFamily: FONT }}>
         <div
@@ -28,8 +28,8 @@ export const LogoReveal: React.FC = () => {
             fontWeight: 800,
             color: C.text,
             letterSpacing: "-0.03em",
-            opacity: interpolate(f, [52, 76], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease }),
-            translate: `0px ${interpolate(f, [52, 80], [30, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease })}px`,
+            opacity: interpolate(f, [14, 34], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease }),
+            translate: `0px ${interpolate(f, [14, 38], [30, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease })}px`,
           }}
         >
           HushRound
@@ -41,7 +41,7 @@ export const LogoReveal: React.FC = () => {
             fontSize: 60,
             fontWeight: 400,
             color: C.muted,
-            opacity: interpolate(f, [84, 108], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease }),
+            opacity: interpolate(f, [54, 74], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease }),
           }}
         >
           Say it straight. Stay unseen
@@ -67,18 +67,18 @@ export const LiveQuestions: React.FC = () => {
         <Round />
         <Stems />
         {/* The class's line: only questions with enough agreement cross it. */}
-        <line x1={32} x2={32} y1={18} y2={46} stroke={C.amber} strokeWidth={0.3} strokeDasharray="1 0.8" opacity={at(f, [10, 30], [0, 0.7])} />
+        <line x1={32} x2={32} y1={18} y2={46} stroke={C.amber} strokeWidth={0.3} strokeDasharray="1 0.8" opacity={at(f, [6, 20], [0, 0.7])} />
         {lanes.map((y, i) => {
-          const start = 14 + i * 10;
-          const out = at(f, [start, start + 22], [0, 1], Easing.out(Easing.back(1.6)));
-          const v = at(f, [40, 112], [0, votes[i]]);
-          const pass = i === 1 ? at(f, [120, 156], [0, 1]) : 0;
-          const fail = i !== 1 ? at(f, [118, 140], [0, 1]) : 0;
+          const start = 16 + i * 8;
+          const out = at(f, [start, start + 20], [0, 1], Easing.out(Easing.back(1.6)));
+          const v = at(f, [50, 96], [0, votes[i]]);
+          const pass = i === 1 ? at(f, [106, 136], [0, 1]) : 0;
+          const fail = i !== 1 ? at(f, [100, 120], [0, 1]) : 0;
           const x = 29.6 + pass * 11.4;
           const r = 2.4;
           const c = 2 * Math.PI * (r + 0.7);
           return (
-            <g key={i} opacity={out * (1 - fail) * (1 - at(f, [150, 162], [0, 1]) * (i === 1 ? 1 : 0))}>
+            <g key={i} opacity={out * (1 - fail) * (1 - at(f, [134, 146], [0, 1]) * (i === 1 ? 1 : 0))}>
               <circle cx={x} cy={y + fail * 3} r={r * out} fill={C.amber} />
               <text x={x} y={y + 0.95 + fail * 3} textAnchor="middle" fontFamily={FONT} fontWeight={800} fontSize={2.8} fill={C.navy}>
                 ?
@@ -107,7 +107,7 @@ export const LiveQuestions: React.FC = () => {
           fill="none"
           stroke={C.amber}
           strokeWidth={0.6}
-          opacity={at(f, [150, 164, 190, 210], [0, 1, 1, 0])}
+          opacity={at(f, [134, 144, 155, 165], [0, 1, 1, 0])}
         />
       </Stage>
       <ModePanel when="During class" title="Live questions" text="Only what the class agrees on reaches the screen." end={SCENES.live} />
@@ -119,7 +119,7 @@ export const LiveQuestions: React.FC = () => {
 export const AfterClass: React.FC = () => {
   const f = useCurrentFrame();
   const n = 9;
-  const release = at(f, [138, 156], [0, 1]);
+  const release = at(f, [74, 88], [0, 1]);
   return (
     <AbsoluteFill>
       <Backdrop />
@@ -127,8 +127,8 @@ export const AfterClass: React.FC = () => {
         <Round />
         <Stems />
         {Array.from({ length: n }, (_, i) => {
-          const start = 8 + i * 7;
-          const enter = at(f, [start, start + 24], [0, 1]);
+          const start = 4 + i * 4;
+          const enter = at(f, [start, start + 22], [0, 1]);
           // Mixing: everyone loops through the gap together, so no one's place gives them away.
           const angle = (i / n) * Math.PI * 2 + f / 14;
           const ox = 32 + Math.cos(angle) * 2.4;
@@ -140,7 +140,7 @@ export const AfterClass: React.FC = () => {
           const x = sx + (ox - sx) * enter + (tx - ox) * release;
           const y = sy + (oy - sy) * enter + (ty - oy) * release;
           return (
-            <g key={i} opacity={enter * (1 - at(f, [156, 166], [0, 1]))}>
+            <g key={i} opacity={enter * (1 - at(f, [88, 96], [0, 1]))}>
               <rect x={x - 1.6} y={y - 1.05} width={3.2} height={2.1} rx={0.5} fill={C.white} />
               <line x1={x - 1} x2={x + 0.9 - random(`l${i}`) * 0.8} y1={y - 0.2} y2={y - 0.2} stroke={C.round} strokeWidth={0.28} />
               <line x1={x - 1} x2={x + 0.3} y1={y + 0.45} y2={y + 0.45} stroke={C.round} strokeWidth={0.28} />
@@ -157,9 +157,9 @@ export const AfterClass: React.FC = () => {
           fill="none"
           stroke={C.amber}
           strokeWidth={0.6}
-          opacity={at(f, [152, 162, 190, 210], [0, 1, 1, 0])}
+          opacity={at(f, [86, 96, 125, 147], [0, 1, 1, 0])}
         />
-        <circle cx={41} cy={32} r={at(f, [152, 176], [0, 16])} fill="none" stroke={C.amber} strokeWidth={0.4} opacity={at(f, [152, 176], [0.9, 0])} />
+        <circle cx={41} cy={32} r={at(f, [86, 110], [0, 16])} fill="none" stroke={C.amber} strokeWidth={0.4} opacity={at(f, [86, 110], [0.9, 0])} />
       </Stage>
       <ModePanel when="End of a lecture" title="After class" text="Every comment appears at the same moment." end={SCENES.after} />
     </AbsoluteFill>
@@ -179,8 +179,8 @@ const starPath = (cx: number, cy: number, r: number) => {
 /** 6c. Ratings fly into a locked box; it opens only towards the presenter. */
 export const Presentations: React.FC = () => {
   const f = useCurrentFrame();
-  const open = at(f, [112, 132], [0, 1]);
-  const beam = at(f, [126, 150], [0, 1]);
+  const open = at(f, [96, 110], [0, 1]);
+  const beam = at(f, [104, 124], [0, 1]);
   const lx = 32;
   const ly = 23;
   return (
@@ -199,19 +199,19 @@ export const Presentations: React.FC = () => {
           fill="none"
           stroke={C.amber}
           strokeWidth={0.6}
-          opacity={at(f, [6, 24], [0, 0.6]) + beam * 0.4}
+          opacity={at(f, [6, 20], [0, 0.6]) + beam * 0.4}
         />
         {Array.from({ length: 5 }, (_, i) => {
-          const start = 22 + i * 9;
-          const p = at(f, [start, start + 40], [0, 1]);
+          const start = 40 + i * 7;
+          const p = at(f, [start, start + 34], [0, 1]);
           const sx = STEM_L.x + STEM_L.w + 0.5;
           const sy = 30 + i * 3;
           const x = sx + (lx - sx) * p;
           const y = sy + (ly + 2 - sy) * p - Math.sin(p * Math.PI) * 8;
-          return <path key={i} d={starPath(x, y, 2.2)} fill={C.amber} opacity={at(f, [start, start + 6, start + 36, start + 42], [0, 1, 1, 0])} />;
+          return <path key={i} d={starPath(x, y, 2.2)} fill={C.amber} opacity={at(f, [start, start + 5, start + 30, start + 36], [0, 1, 1, 0])} />;
         })}
         {/* The lock. */}
-        <g opacity={at(f, [10, 26], [0, 1])}>
+        <g opacity={at(f, [8, 22], [0, 1])}>
           <path
             d={`M${lx - 2} ${ly} v-2 a2 2 0 0 1 4 0 v${-0 - open * 1.6 + 2}`}
             fill="none"
@@ -241,26 +241,45 @@ export const Presentations: React.FC = () => {
   );
 };
 
-/** 7. The mark, talking. */
+/**
+ * 7. The mark, talking. Timed to the voice: "honest feedback, from every seat"
+ * (8–60), "HushRound" (106), "scan" (131), "speak" (161), "stay unseen" (182).
+ */
 export const Outro: React.FC = () => {
   const f = useCurrentFrame();
   const end = SCENES.outro;
   const out = interpolate(f, [end - 34, end], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const show = (d: number) => ({
-    opacity: interpolate(f, [d, d + 22], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease }),
-    translate: `0px ${interpolate(f, [d, d + 26], [20, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease })}px`,
+    opacity: interpolate(f, [d, d + 14], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease }),
+    translate: `0px ${interpolate(f, [d, d + 18], [20, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease })}px`,
   });
+  // The mark answers its own name.
+  const pop = at(f, [0, 30], [460, 520], Easing.out(Easing.back(1.5))) * at(f, [100, 108, 124], [1, 1.08, 1]);
   return (
     <AbsoluteFill style={{ opacity: out }}>
       <Backdrop />
-      <Stage cx={960} cy={380} size={at(f, [0, 30], [460, 520], Easing.out(Easing.back(1.5)))}>
+      <Stage cx={960} cy={380} size={pop}>
         <Logo frame={f} seed="outro" />
       </Stage>
       <AbsoluteFill style={{ alignItems: "center", fontFamily: FONT }}>
-        <div style={{ position: "absolute", top: 680, fontSize: 132, fontWeight: 800, color: C.text, letterSpacing: "-0.03em", ...show(10) }}>
-          Scan. Speak. Stay unseen
+        <div
+          style={{
+            position: "absolute",
+            top: 700,
+            fontSize: 84,
+            fontWeight: 700,
+            color: C.text,
+            opacity: interpolate(f, [6, 20, 90, 102], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
+          }}
+        >
+          Honest feedback, from every seat
         </div>
-        <div style={{ position: "absolute", top: 870, fontSize: 52, fontWeight: 700, color: C.amber, ...show(40) }}>hush-round.vercel.app</div>
+        <div style={{ position: "absolute", top: 680, display: "flex", gap: 36, fontSize: 132, fontWeight: 800, color: C.text, letterSpacing: "-0.03em" }}>
+          <span style={show(127)}>Scan.</span>
+          <span style={show(157)}>Speak.</span>
+          <span style={show(178)}>Stay unseen</span>
+        </div>
+        <div style={{ position: "absolute", top: 870, fontSize: 52, fontWeight: 700, color: C.amber, ...show(196) }}>hush-round.vercel.app</div>
       </AbsoluteFill>
     </AbsoluteFill>
   );

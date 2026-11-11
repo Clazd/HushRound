@@ -10,7 +10,7 @@ const scene = { fps: FPS, width: WIDTH, height: HEIGHT };
 
 export const RemotionRoot: React.FC = () => (
   <>
-    <Composition id="HushRoundDemo" component={Demo} durationInFrames={TOTAL} defaultProps={{ withVoiceover: false }} {...scene} />
+    <Composition id="HushRoundDemo" component={Demo} durationInFrames={TOTAL} defaultProps={{ withVoiceover: true }} {...scene} />
     <Folder name="Scenes">
       <Composition id="Silence" component={Silence} durationInFrames={SCENES.silence} {...scene} />
       <Composition id="Seen" component={Seen} durationInFrames={SCENES.seen} {...scene} />

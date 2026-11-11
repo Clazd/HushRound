@@ -36,15 +36,18 @@ export const HEIGHT = 1080;
  * every scene and the music cue sheet read from this table.
  */
 export const SCENES = {
-  silence: 7 * FPS,
-  seen: 6 * FPS,
-  two: 8 * FPS,
-  voice: 10 * FPS,
-  logo: 7 * FPS,
-  live: 7 * FPS,
-  after: 7 * FPS,
-  present: 7 * FPS,
-  outro: 9 * FPS,
+  silence: 168, // 0.0 s  "Every class has that one question… the one nobody asks"
+  seen: 138, //    5.6 s  "because asking means 30 heads turn around. At once"
+  two: 192, //    10.2 s  "on one side, the class… the professor… a gap"
+  voice: 231, //  16.6 s  "HushRound closes that gap… your name just disappears"
+  logo: 129, //   24.3 s  "This is HushRound. Say it straight, stay unseen"
+  live: 165, //   28.6 s  "During class… reaches the screen"
+  after: 147, //  34.1 s  "After class, every comment appears at the same moment"
+  present: 162, // 39.0 s "On presentation day… only the presenter sees the feedback"
+  outro: 270, //  44.4 s  "honest feedback, from every seat. HushRound. Scan, speak, stay unseen"
 } as const;
+
+/** The voiceover starts this many frames into the video. */
+export const VO_OFFSET = 30;
 
 export const TOTAL = Object.values(SCENES).reduce((a, b) => a + b, 0);
