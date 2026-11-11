@@ -43,11 +43,14 @@ export default function Setup() {
   useEffect(() => {
     const m = new URLSearchParams(window.location.search).get("mode");
     if (m === "live" || m === "presentations") setMode(m);
+    if (m === "presentations") setTimerSec(CONFIG.timerPresetsSec[0]);
     if (m === "gate") setMode("live");
   }, []);
   function switchMode(m: Mode) {
     setMode(m);
     setPrompt(PRESETS[0]);
+    // One score and an optional comment: two minutes is enough after a talk.
+    setTimerSec(m === "presentations" ? CONFIG.timerPresetsSec[0] : CONFIG.timerPresetsSec[1]);
     window.history.replaceState(null, "", m === "timed" ? "/new" : `/new?mode=${m}`);
   }
   const ctxList = ctxOptions.split(",").map((o) => o.trim()).filter(Boolean);
@@ -127,7 +130,7 @@ export default function Setup() {
           </h1>
           {mode === "timed" && <p className="mt-2 text-fg-muted">Students write for a few minutes. Every comment appears at the same moment.</p>}
           {mode === "live" && <p className="mt-2 text-fg-muted">Students ask and vote. You only see questions the class agrees with.</p>}
-          {mode === "presentations" && <p className="mt-2 text-fg-muted">The class rates each presenter. Only the presenter sees their feedback.</p>}
+          {mode === "presentations" && <p className="mt-2 text-fg-muted">After each talk, the class rates the presenter. Only the presenter sees their feedback.</p>}
         </header>
 
         {mode === "presentations" && (
@@ -173,7 +176,7 @@ export default function Setup() {
         </fieldset>
 
         <fieldset className={mode === "live" ? "hidden" : ""}>
-          <legend className="mb-2 font-heading text-lg font-semibold">Timer</legend>
+          <legend className="mb-2 font-heading text-lg font-semibold">{mode === "presentations" ? "Rating time" : "Timer"}</legend>
           <div className="flex rounded-[var(--radius-button)] border border-line-strong p-1" role="radiogroup">
             {CONFIG.timerPresetsSec.map((s) => (
               <button

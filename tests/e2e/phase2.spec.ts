@@ -92,14 +92,18 @@ test("SP7: a presenter report opens only through its own one-time QR", async ({ 
   await page.getByTestId("presenter-label").fill("Team Alpha");
   await page.getByTestId("start").click();
   await expect(page.getByTestId("qr-panel")).toBeVisible();
-  await expect(page.getByText("Feedback for Team Alpha")).toBeVisible();
+  // Students scan during the talk; rating opens only when the host presses Start.
+  await expect(page.getByTestId("up-next")).toContainText("Team Alpha");
   const sessionId = page.url().split("/p/")[1];
   const students = await phones(browser, await scanQr(page), 5, urls);
+  await expect(students[0].page.getByTestId("waiting-rating")).toBeVisible();
+  await page.getByTestId("start-rating").click();
+  await expect(page.getByText("Feedback for Team Alpha")).toBeVisible();
 
   for (let i = 0; i < students.length; i++) {
     const p = students[i].page;
-    await expect(p.getByTestId("rubric")).toBeVisible();
-    for (const c of ["clarity", "content", "delivery", "overall"]) await p.getByTestId(`rate-${c}-${3 + (i % 3)}`).click();
+    await expect(p.getByTestId("rubric")).toBeVisible({ timeout: 10_000 });
+    await p.getByTestId(`rate-overall-${3 + (i % 3)}`).click();
     await p.getByRole("textbox").fill(`the slides were clear and easy to follow number ${i}`);
     await p.getByTestId("check-privacy").click();
     await p.getByTestId("approve").click();
@@ -128,7 +132,7 @@ test("SP7: a presenter report opens only through its own one-time QR", async ({ 
   await presenter.goto(reportUrl);
   await expect(presenter.getByTestId("report")).toBeVisible();
   await expect(presenter.getByText("Team Alpha")).toBeVisible();
-  await expect(presenter.getByTestId("average")).toHaveCount(4);
+  await expect(presenter.getByTestId("average")).toHaveCount(1);
   for (const t of await presenter.getByTestId("average").allInnerTexts()) expect(t).toMatch(/~\d\.\d/);
   await expect(presenter.getByTestId("report-comment")).toHaveCount(5);
   // The token left the address bar.
@@ -143,6 +147,9 @@ test("SP7: a presenter report opens only through its own one-time QR", async ({ 
   // Next presenter starts a fresh round.
   await page.getByTestId("next-label").fill("Team Beta");
   await page.getByTestId("next-round").click();
+  await expect(page.getByTestId("up-next")).toContainText("Team Beta");
+  await expect(students[0].page.getByTestId("waiting-rating")).toBeVisible({ timeout: 10_000 });
+  await page.getByTestId("start-rating").click();
   await expect(page.getByText("Feedback for Team Beta")).toBeVisible();
   await expect(students[0].page.getByTestId("rubric")).toBeVisible({ timeout: 10_000 });
 

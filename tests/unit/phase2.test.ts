@@ -179,10 +179,15 @@ describe("SP7: presentation rounds (F12)", () => {
   });
 
   it("each presenter's report opens only through its own one-time token", async () => {
-    const { doc } = await createSession({ mode: "presentations", timerSec: 60, k: 5, label: "Team Alpha" }, clock, store);
-    const tokens = await join(doc, CONFIG.rubricMinRaters);
+    const created = (await createSession({ mode: "presentations", timerSec: 60, k: 5, label: "Team Alpha" }, clock, store)).doc;
+    // Rating doesn't open until the talk ends and the host presses Start.
+    expect(created.round.phase).toBe("ready");
+    const tokens = await join(created, CONFIG.rubricMinRaters);
+    await expect(submitFinal(created, tokenHash(tokens[0]), 1, encodeFinalPayload({ v: 1, kind: "real", ratings: [4] }), store)).rejects.toThrow();
+    const doc = await hostAction(created.id, { action: "start" }, clock, store);
+    expect(doc.round.phase).toBe("writing");
     for (let i = 0; i < tokens.length; i++) {
-      const extra = { ratings: [5, 4, 3, 99] };
+      const extra = { ratings: [99] };
       const payload =
         i < 6
           ? real(doc, 1, { bullets: [`Clear slides ${i}.`], tag: "praise" }, extra)
@@ -190,7 +195,7 @@ describe("SP7: presentation rounds (F12)", () => {
       await submitFinal(doc, tokenHash(tokens[i]), 1, payload, store);
     }
     // Ratings and comments are pooled apart, with no link between them.
-    for (const v of await store.hvals(K.ratings(doc.id, 1))) expect(JSON.parse(v)).toEqual([5, 4, 3, 5]); // clamped
+    for (const v of await store.hvals(K.ratings(doc.id, 1))) expect(JSON.parse(v)).toEqual([5]); // clamped
     for (const v of await store.hvals(K.pool(doc.id, 1))) expect(Object.keys(JSON.parse(v)).sort()).toEqual(["bullets", "tag"]);
 
     clock = doc.round.closingEndsAt + 1;
@@ -209,7 +214,9 @@ describe("SP7: presentation rounds (F12)", () => {
 
     // Second presenter.
     d = await hostAction(doc.id, { action: "next", label: "Team Beta" }, clock, store);
-    for (const t of tokens) await submitFinal(d, tokenHash(t), 2, encodeFinalPayload({ v: 1, kind: "real", ratings: [2, 2, 2, 2] }), store);
+    expect(d.round.phase).toBe("ready");
+    d = await hostAction(doc.id, { action: "start" }, clock, store);
+    for (const t of tokens) await submitFinal(d, tokenHash(t), 2, encodeFinalPayload({ v: 1, kind: "real", ratings: [2] }), store);
     clock = d.round.closingEndsAt + 1;
     d = await reload(doc.id);
     const token2 = (await hostView(d, clock, store, { withReportTokens: true })).reports[1].token!;
@@ -237,42 +244,45 @@ describe("SP7: presentation rounds (F12)", () => {
     ]);
   });
 
-  it("rating averages spend the session budget: two presenters fit, the third gets none", async () => {
+  it("rating averages spend the session budget: eight presenters fit, the ninth gets none", async () => {
     const { doc } = await createSession({ mode: "presentations", timerSec: 60, k: 5 }, clock, store);
-    let d = doc;
-    const tokens = await join(d, CONFIG.rubricMinRaters);
+    const tokens = await join(doc, CONFIG.rubricMinRaters);
+    let d = await hostAction(doc.id, { action: "start" }, clock, store);
     const reports = [];
-    for (let round = 1; round <= 3; round++) {
+    for (let round = 1; round <= 9; round++) {
       for (const t of tokens) {
-        await submitFinal(d, tokenHash(t), round, encodeFinalPayload({ v: 1, kind: "real", ratings: [4, 4, 4, 4] }), store);
+        await submitFinal(d, tokenHash(t), round, encodeFinalPayload({ v: 1, kind: "real", ratings: [4] }), store);
       }
       clock = d.round.closingEndsAt + 1;
       d = await reload(doc.id);
       const token = (await hostView(d, clock, store, { withReportTokens: true })).reports[round - 1].token!;
       reports.push((await claimReport(doc.id, round, token, store))!);
       expect(d.budget.spent).toBeLessThanOrEqual(d.budget.cap);
-      if (round < 3) d = await hostAction(doc.id, { action: "next" }, clock, store);
+      if (round < 9) {
+        await hostAction(doc.id, { action: "next" }, clock, store);
+        d = await hostAction(doc.id, { action: "start" }, clock, store);
+      }
     }
-    // joined 1.0 + 2 presenters × (4 criteria × 0.5) = 5.0 = the cap.
+    // joined 1.0 + 8 presenters × (1 score × 0.5) = 5.0 = the cap.
     expect(d.budget.spent).toBeCloseTo(5);
     expect(reports.map((r) => [r.averages !== null, r.averagesFrozen])).toEqual([
-      [true, false],
-      [true, false],
+      ...Array.from({ length: 8 }, () => [true, false]),
       [false, true],
     ]);
   });
 
-  it("High privacy halves the noise budget, so the same two presenters fit", async () => {
+  it("High privacy halves the noise budget, so the same eight presenters fit", async () => {
     const { doc } = await createSession({ mode: "presentations", timerSec: 60, k: 5, privacyLevel: "high" }, clock, store);
     expect(doc.budget.cap).toBe(2.5);
     expect(doc.budget.spent).toBeCloseTo(0.5);
-    expect(doc.budget.cap - doc.budget.spent).toBeCloseTo(2 * CONFIG.rubric.length * CONFIG.epsilon.rubricCriterion * 0.5);
+    expect(doc.budget.cap - doc.budget.spent).toBeCloseTo(8 * CONFIG.rubric.length * CONFIG.epsilon.rubricCriterion * 0.5);
   });
 
   it("averages are noisy and hidden below k raters", async () => {
-    const { doc } = await createSession({ mode: "presentations", timerSec: 60, k: 5 }, clock, store);
-    const tokens = await join(doc, 3);
-    for (const t of tokens) await submitFinal(doc, tokenHash(t), 1, encodeFinalPayload({ v: 1, kind: "real", ratings: [3, 3, 3, 3] }), store);
+    const created = (await createSession({ mode: "presentations", timerSec: 60, k: 5 }, clock, store)).doc;
+    const tokens = await join(created, 3);
+    const doc = await hostAction(created.id, { action: "start" }, clock, store);
+    for (const t of tokens) await submitFinal(doc, tokenHash(t), 1, encodeFinalPayload({ v: 1, kind: "real", ratings: [3] }), store);
     clock = doc.round.closingEndsAt + 1;
     const d = await reload(doc.id);
     const token = (await hostView(d, clock, store, { withReportTokens: true })).reports[0].token!;

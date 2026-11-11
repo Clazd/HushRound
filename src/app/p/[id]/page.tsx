@@ -67,7 +67,7 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
   usePoll(refresh, CONFIG.pollMs, status === "ok");
   const now = useServerNow(offset);
 
-  async function act(action: "pause" | "resume" | "end" | "next", label?: string) {
+  async function act(action: "pause" | "resume" | "end" | "start" | "next", label?: string) {
     setBusy(true);
     setError(null);
     const res = await api<HostView>(`/api/sessions/${id}/host`, { method: "POST", headers: authHeaders(), body: { action, ...(label ? { label } : {}) } });
@@ -199,6 +199,38 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
             </SecondaryButton>
           </div>
         </main>
+      </ThemeRoot>
+    );
+  }
+
+  // Presentations: the presenter is talking. Students can scan now; rating opens on Start.
+  if (view.settings.mode === "presentations" && r.phase === "ready") {
+    const readyJoinUrl = `${typeof window === "undefined" ? "" : window.location.origin}/j/${view.joinCode}`;
+    return (
+      <ThemeRoot theme="day">
+        <ProjectorStage qr={<QRPanel url={readyJoinUrl} code={view.joinCode} />}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <p className={`font-semibold text-fg-muted ${STAGE_TEXT}`}>{r.n === 1 ? "First presenter" : `Presenter ${r.n}`}</p>
+            {corner}
+          </div>
+          <h1 className={`${STAGE_H1} line-clamp-3`} data-testid="up-next">
+            Up next: {r.label}
+          </h1>
+          <p className={`text-fg-muted ${STAGE_TEXT}`}>Scan now. Rating opens when the talk ends.</p>
+          <div className="mt-auto flex flex-wrap items-center gap-x-[5vmin] gap-y-[2vmin]">
+            <PrimaryButton
+              size="lg"
+              onClick={() => act("start")}
+              disabled={busy}
+              className="min-h-[max(3.5rem,8vmin)] px-[max(2rem,4vmin)] text-[clamp(1.125rem,3vmin,2rem)]"
+              data-testid="start-rating"
+            >
+              <Play aria-hidden className="size-[1em]" /> Start rating
+            </PrimaryButton>
+            <JoinedCounter joined={view.joined} large />
+          </div>
+          {error && <p role="alert" className="text-xl text-tag-concern">{error}</p>}
+        </ProjectorStage>
       </ThemeRoot>
     );
   }

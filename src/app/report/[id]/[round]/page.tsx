@@ -7,7 +7,7 @@ import { Wordmark } from "@/components/Logo";
 import { api } from "@/lib/client/api";
 import type { PresenterReport } from "@/lib/session/model";
 
-const LABELS: Record<string, string> = { clarity: "Clarity", content: "Content", delivery: "Delivery", overall: "Overall" };
+const LABELS: Record<string, string> = { overall: "Overall rating" };
 
 export default function ReportPage({ params }: { params: Promise<{ id: string; round: string }> }) {
   const { id, round } = use(params);

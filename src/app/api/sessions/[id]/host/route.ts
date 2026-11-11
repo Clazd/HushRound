@@ -25,7 +25,7 @@ export async function GET(req: Request, ctx: RouteCtx) {
   }
 }
 
-const ACTIONS = new Set(["pause", "resume", "end", "next"]);
+const ACTIONS = new Set(["pause", "resume", "end", "start", "next"]);
 
 export async function POST(req: Request, ctx: RouteCtx) {
   try {

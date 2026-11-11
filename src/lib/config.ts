@@ -66,7 +66,7 @@ export const CONFIG = {
   /** F14 safe breakdown checks. */
   breakdown: { k: 5, l: 2, t: 0.25, maxOptions: 5 },
   /** F12 rubric criteria (scores clamped to 1–5). */
-  rubric: ["clarity", "content", "delivery", "overall"] as const,
+  rubric: ["overall"] as const,
   /** F12: below this many raters the noise swamps an average (±0.8 at 10), so no average is shown or paid for. */
   rubricMinRaters: intEnv("HUSHROUND_MIN_RATERS", 10),
   /** F21 Class Gate (docs/features/class-gate.md). */

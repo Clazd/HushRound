@@ -15,7 +15,7 @@ The plan aimed to use every course topic. The course only requires the project t
 |---|---|---|
 | **After class** | Students write; comments are rewritten, mixed and all shown together. Class Voice merges similar comments; students can co-sign them. Optional context question with a safe group summary. | Mixing and "I'm done" for everyone (13), text anonymization and the k-threshold (08), l-diversity / t-closeness (09), release pipeline (10), differential privacy (11) |
 | **Live questions** | Students ask and vote during class. Only questions the class agrees with reach the screen. | Pool mix (13), text anonymization and an insult filter (08), k voters + Sparse Vector Technique (11) |
-| **Presentations** | Students rate each presenter; only the presenter sees their feedback, through a one-time QR. | Mixing (13), DP averages (11) |
+| **Presentations** | Students scan during the talk; when it ends the professor presses Start rating. Each student gives one 1–5 score and an optional comment; only the presenter sees the result, through a one-time QR. | Mixing (13), DP averages (11) |
 
 ## Run it
 
@@ -84,12 +84,12 @@ They are in the git history (before commit "Remove features that existed only fo
 | Class Voice counts, per round (only if there are statements) | 0.5 |
 | Co-sign counts, per round (sensitivity 3) | 0.5 |
 | Safe breakdown, per round (only with a context question) | 0.5 |
-| Rating averages, per presenter (4 criteria × 0.5; only with 10+ raters) | 2.0 |
+| Rating average, per presenter (one 1–5 score; only with 10+ raters) | 0.5 |
 | Live questions: one decision per approved question (failures cost nothing more) | 0.5 (1.0 under 60 students) |
 | Live questions: "~N% agree" per approved question | 0.3 |
 | **Cap** | **5.0** |
 
-High privacy halves every value, including the cap. In practice: two full "After class" rounds per session get fresh numbers; two presenters get rating averages; up to 5 questions (about 3 in classes under 60) reach the screen in Live questions. After that, start a new session.
+High privacy halves every value, including the cap. In practice: two full "After class" rounds per session get fresh numbers; eight presenters get rating averages; up to 5 questions (about 3 in classes under 60) reach the screen in Live questions. After that, start a new session.
 
 ## Design decisions worth knowing
 

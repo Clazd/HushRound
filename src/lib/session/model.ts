@@ -27,13 +27,14 @@ export interface SessionSettings {
 
 /**
  * Round phases:
+ * - ready: (Presentations) the next presenter is talking; rating opens when the host presses Start.
  * - writing: students write and check privacy; approved comments stay on the device.
  * - closing: the timer has ended; everyone taps "I'm done" (F3) and the final
  *   messages fill the pool.
  * - released: the pool was shuffled and released as one batch (F1).
  * - below_k: fewer than k comments; nothing revealed, everything deleted (F6).
  */
-export type Phase = "writing" | "closing" | "released" | "below_k" | "live" | "ended";
+export type Phase = "writing" | "closing" | "released" | "below_k" | "live" | "ended" | "ready";
 
 export interface RoundState {
   n: number;

@@ -61,10 +61,7 @@ export function CoSign({ id, view, headers, now }: { id: string; view: StudentVi
 // ---------------------------------------------------------------- S8 rubric
 
 const RUBRIC_LABELS: Record<string, string> = {
-  clarity: "Clarity",
-  content: "Content",
-  delivery: "Delivery",
-  overall: "Overall",
+  overall: "How was the presentation?",
 };
 
 export function Rubric({

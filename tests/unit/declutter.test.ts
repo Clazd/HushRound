@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CONFIG } from "@/lib/config";
 import { encodeFinalPayload } from "@/lib/mix/final-message";
 import { weatherFromNoisy } from "@/lib/privacy/weather";
-import { claimReport, createSession, hostView, joinSession, loadSession, submitFinal, tokenHash } from "@/lib/session/service";
+import { claimReport, createSession, hostAction, hostView, joinSession, loadSession, submitFinal, tokenHash } from "@/lib/session/service";
 import { MemoryStore } from "@/lib/store/memory";
 
 describe("results only say what the data supports", () => {
@@ -16,10 +16,11 @@ describe("results only say what the data supports", () => {
   it(`presenter averages need ${CONFIG.rubricMinRaters} raters; below that none is shown and no ε is spent`, async () => {
     const store = new MemoryStore();
     let clock = Date.now();
-    const { doc } = await createSession({ mode: "presentations", timerSec: 60, k: 5 }, clock, store);
+    const created = (await createSession({ mode: "presentations", timerSec: 60, k: 5 }, clock, store)).doc;
     const tokens: string[] = [];
-    for (let i = 0; i < CONFIG.rubricMinRaters - 1; i++) tokens.push(await joinSession(doc, clock, store));
-    for (const t of tokens) await submitFinal(doc, tokenHash(t), 1, encodeFinalPayload({ v: 1, kind: "real", ratings: [4, 4, 4, 4] }), store);
+    for (let i = 0; i < CONFIG.rubricMinRaters - 1; i++) tokens.push(await joinSession(created, clock, store));
+    const doc = await hostAction(created.id, { action: "start" }, clock, store);
+    for (const t of tokens) await submitFinal(doc, tokenHash(t), 1, encodeFinalPayload({ v: 1, kind: "real", ratings: [4] }), store);
     clock = doc.round.closingEndsAt + 1;
     const view = await hostView((await loadSession(doc.id, store))!, clock, store, { withReportTokens: true });
     const { loadAndAdvance } = await import("@/lib/session/service");

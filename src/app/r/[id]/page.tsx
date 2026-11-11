@@ -133,7 +133,7 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
 
   const r = view?.round;
   const writingLeft = r ? (r.paused ? (r.pausedRemainingMs ?? 0) : r.writingEndsAt - now) : 0;
-  const phase: "writing" | "closing" | "mixing" | "released" | "below_k" | "live" | "ended" | null = !r
+  const phase: "writing" | "closing" | "mixing" | "released" | "below_k" | "live" | "ended" | "ready" | null = !r
     ? null
     : r.phase === "writing" && (r.paused || writingLeft > 0)
       ? "writing"
@@ -302,6 +302,18 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
               ? "The presenter gets everyone's feedback together, with no names."
               : "Look at the big screen."}
           </p>
+        </section>
+      </Shell>
+    );
+  }
+
+  // Presentations: the talk is still going.
+  if (phase === "ready") {
+    return (
+      <Shell header={header}>
+        <section className="space-y-3 text-center" data-testid="waiting-rating">
+          <h1 className="font-heading text-3xl font-bold">Up next: {r.label}</h1>
+          <p className="text-fg-muted">Rating opens when the talk ends. Keep this page open.</p>
         </section>
       </Shell>
     );

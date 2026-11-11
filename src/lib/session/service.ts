@@ -168,6 +168,8 @@ export async function createSession(
   trySpend(budget, scaledEpsilon(CONFIG.epsilon.joined, settings.privacyLevel));
   const round = newRound(1, now, settings.timerSec, settings.mode === "presentations" ? cleanText(input.label, 60) || "Presenter 1" : null);
   if (settings.mode === "live") round.phase = "live";
+  // Presentations: rating opens only when the talk ends and the host presses Start.
+  if (settings.mode === "presentations") round.phase = "ready";
   const doc: SessionDoc = {
     id,
     hostKeyHash: sha256Hex(hostKey),
@@ -387,7 +389,8 @@ async function finalizePresentation(store: Store, doc: SessionDoc): Promise<void
   // Scores are clamped to 1–5, so each sum has sensitivity 4. Every report
   // spends from the SESSION budget (sequential composition): a student who
   // rates every presenter is protected by the session cap as a whole, even if
-  // presenters compare reports. With the defaults, two presenters fit.
+  // presenters compare reports. One score per presenter: with the defaults,
+  // eight presenters fit.
   const eps = scaledEpsilon(CONFIG.epsilon.rubricCriterion, doc.settings.privacyLevel);
   // Too few raters: the noise would swamp the average, so none is shown (and no ε is spent).
   const enough = ratings.length >= Math.max(doc.settings.k, CONFIG.rubricMinRaters);
@@ -503,6 +506,7 @@ export type HostAction =
   | { action: "pause" }
   | { action: "resume" }
   | { action: "end" }
+  | { action: "start" }
   | { action: "next"; prompt?: unknown; timerSec?: unknown; label?: unknown };
 
 export async function hostAction(id: string, act: HostAction, now = Date.now(), store: Store = getStore()) {
@@ -536,6 +540,13 @@ export async function hostAction(id: string, act: HostAction, now = Date.now(), 
           r.pausedRemainingMs = null;
           await advance(store, doc, now);
           break;
+        case "start": {
+          // Presentations: open the rating for the presenter who just finished.
+          if (r.phase !== "ready") throw new SessionError("Rating is already open", 409);
+          const fresh = newRound(r.n, now, doc.settings.timerSec, r.label);
+          doc.round = fresh;
+          break;
+        }
         case "next": {
           if (r.phase !== "released" && r.phase !== "below_k") throw new SessionError("The current round is still open", 409);
           // Close the co-sign window early rather than lose it.
@@ -549,6 +560,7 @@ export async function hostAction(id: string, act: HostAction, now = Date.now(), 
           doc.settings.timerSec = next.timerSec;
           const label = doc.settings.mode === "presentations" ? cleanText(act.label, 60) || `Presenter ${r.n + 1}` : null;
           doc.round = newRound(r.n + 1, now, next.timerSec, label);
+          if (doc.settings.mode === "presentations") doc.round.phase = "ready";
           break;
         }
       }
