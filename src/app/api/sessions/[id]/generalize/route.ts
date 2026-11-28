@@ -12,19 +12,14 @@ export async function POST(req: Request, ctx: RouteCtx) {
     const auth = await requireStudent(req, id);
     if ("response" in auth) return auth.response;
     const { doc } = auth;
-    const body = await readJson<{ preview?: unknown; previewSig?: unknown; round?: unknown; flagIndex?: unknown }>(req);
+    const body = await readJson<{ preview?: unknown; previewSig?: unknown; flagIndex?: unknown }>(req);
     const parsed = PreviewSchema.safeParse(body.preview);
-    if (!parsed.success || body.round !== doc.round.n || !verifyPreview(doc.id, doc.round.n, parsed.data, body.previewSig)) {
+    if (!parsed.success || !verifyPreview(doc.id, parsed.data, body.previewSig)) {
       return json({ error: "Please run the privacy check again." }, 409);
     }
     const preview = applyGeneric(parsed.data, Number(body.flagIndex));
     const item = { bullets: preview.bullets, tag: preview.tag };
-    return json({
-      round: doc.round.n,
-      preview,
-      previewSig: signPreview(doc.id, doc.round.n, preview),
-      itemSig: signItem(doc.id, doc.round.n, item),
-    });
+    return json({ preview, previewSig: signPreview(doc.id, preview), itemSig: signItem(doc.id, item) });
   } catch (err) {
     return errorResponse(err);
   }

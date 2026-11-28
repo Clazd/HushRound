@@ -1,53 +1,13 @@
 import type { PrivacyLevel } from "../config";
 import type { Budget } from "../privacy/budget";
 import type { Released } from "../privacy/release";
-import type { BreakdownView } from "../privacy/breakdown";
-import type { Weather } from "../privacy/weather";
-import type { PoolItem, Tag } from "../rewrite/types";
-
-export type Mode = "timed" | "live" | "presentations";
-
 
 export interface SessionSettings {
-  mode: Mode;
-  prompt: string | null;
-  timerSec: number;
   privacyLevel: PrivacyLevel;
-  /** F6: never below CONFIG.minK. */
+  /** Minimum voters before a question can be approved. Never below CONFIG.minK. */
   k: number;
   /** For the n−1 / fake-device warning. Optional. */
   expectedClassSize: number | null;
-  /** F7: minimum Class Voice cluster size. */
-  kc: number;
-  /** F7: "auto" shows only the summary in classes under 15. */
-  individualComments: "auto" | "always";
-  /** F14: at most ONE opt-in context question per session, answered by tapping. */
-  context: { question: string; options: string[] } | null;
-}
-
-/**
- * Round phases:
- * - ready: (Presentations) the next presenter is talking; rating opens when the host presses Start.
- * - writing: students write and check privacy; approved comments stay on the device.
- * - closing: the timer has ended; everyone taps "I'm done" (F3) and the final
- *   messages fill the pool.
- * - released: the pool was shuffled and released as one batch (F1).
- * - below_k: fewer than k comments; nothing revealed, everything deleted (F6).
- */
-export type Phase = "writing" | "closing" | "released" | "below_k" | "live" | "ended" | "ready";
-
-export interface RoundState {
-  n: number;
-  phase: Phase;
-  /** Unix ms. While paused this is meaningless; see pausedRemainingMs. */
-  writingEndsAt: number;
-  closingEndsAt: number;
-  pausedRemainingMs: number | null;
-  /** Presentation rounds: who this round is for. */
-  label: string | null;
-  /** F13: co-sign window end (ms), and whether its counts were released. */
-  cosignEndsAt: number | null;
-  cosignReleased: boolean;
 }
 
 export interface JoinedState {
@@ -64,11 +24,10 @@ export interface SessionDoc {
   createdAt: number;
   expiresAt: number;
   settings: SessionSettings;
-  round: RoundState;
   budget: Budget;
   joined: JoinedState;
-  /** F21: Class Gate only (absent on older documents). */
-  gate?: GateState | null;
+  /** Class Gate (F21): the question pool, the vote list and the approved questions. */
+  gate: GateState;
 }
 
 /** A question the class can vote on. Only `bullets`: no token, no time of writing, no order (F4). */
@@ -103,76 +62,13 @@ export interface GateState {
   ended: boolean;
 }
 
-export interface ReleasedAggregates {
-  tags: Record<Tag, Released>;
-  weather: Weather;
-  headline: string;
-  /** Show the weather only when there were enough comments for a real class mood. */
-  mood: boolean;
-  /** False when the ε cap was reached and numbers were frozen (§8.5). */
-  fresh: boolean;
-}
-
-/** A released batch (F1): shuffled items, one release time, no per-item metadata. */
-export interface VoiceStatement {
-  statement: string;
-  tag: Tag;
-  count: Released;
-}
-
-export interface Batch {
-  round: number;
-  /** F7 Class Voice: one statement per cluster of at least k_c comments. */
-  voice: VoiceStatement[];
-  /** "Other comments": not in any cluster. Empty in summary-only mode. */
-  items: PoolItem[];
-  summaryOnly: boolean;
-  /** F13 co-sign counts, one per voice statement; null until the co-sign window has closed. */
-  cosign: Released[] | null;
-  /** F14 safe breakdown, when a context question is on. */
-  breakdown: BreakdownView | null;
-  releasedAt: number;
-  aggregates: ReleasedAggregates;
-}
-
-/** F12: what one presenter gets, through a one-time link. */
-export interface PresenterReport {
-  round: number;
-  label: string | null;
-  averages: Record<string, Released> | null;
-  /** True when the session's privacy budget had run out, so no averages were released. */
-  averagesFrozen: boolean;
-  comments: PoolItem[] | null;
-  k: number;
-  /** Averages need at least this many raters. */
-  minRaters: number;
-}
-
-export interface RoundOutcome {
-  round: number;
-  outcome: "released" | "below_k";
-}
-
-/** Rate-limit counter (§11 RateCounter). Stored apart from content, keyed by token hash. */
-export interface RateCounter {
-  doneRound: number;
-  rewriteRound: number;
-  rewrites: number;
-}
-
 /** Store keys. Everything about a session sits under `s:{id}` so Close & delete is one prefix. */
 export const K = {
   session: (id: string) => `s:${id}`,
   tokens: (id: string) => `s:${id}:tok`,
   joinWindow: (id: string, w: number) => `s:${id}:jw:${w}`,
-  pool: (id: string, round: number) => `s:${id}:r:${round}:pool`,
-  batch: (id: string, round: number) => `s:${id}:r:${round}:batch`,
-  ratings: (id: string, round: number) => `s:${id}:r:${round}:ratings`,
-  cosign: (id: string, round: number) => `s:${id}:r:${round}:cosign`,
-  report: (id: string, round: number) => `s:${id}:r:${round}:report`,
-  done: (id: string, round: number) => `s:${id}:r:${round}:done`,
+  rewrites: (id: string, tokenH: string) => `s:${id}:rw:${tokenH}`,
   aiCalls: (id: string) => `s:${id}:ai`,
-  lastAggregates: (id: string) => `s:${id}:agg`,
   gatePool: (id: string) => `s:${id}:gate:pool`,
   gateVotes: (id: string, item: string) => `s:${id}:gate:votes:${item}`,
   gateAsks: (id: string, window: number) => `s:${id}:gate:asks:${window}`,

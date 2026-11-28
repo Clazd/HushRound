@@ -6,7 +6,7 @@ test.setTimeout(180_000);
 test("SP15 Class Gate: ask, insult rejected, batch release, vote, only approved items on the projector", async ({ browser, page, context, baseURL }) => {
   const urls: string[] = [];
   recordRequests(context, urls);
-  await page.goto("/new?mode=live");
+  await page.goto("/new");
   await page.getByText("More options").click();
   await page.getByRole("spinbutton").first().fill("3");
   await page.getByTestId("start").click();

@@ -84,7 +84,7 @@ export function setGateNoise(fn: ((scale: number) => number) | null) {
  * would not fit, or the 5-approval limit is reached.
  */
 function openRun(doc: SessionDoc): boolean {
-  const g = doc.gate!;
+  const g = doc.gate;
   if (g.approved.length >= CONFIG.gate.maxApprovals) return false;
   const eps = decisionEpsilon(doc);
   if (remaining(doc.budget) + 1e-9 < eps + percentEpsilon(doc)) return false;
@@ -94,7 +94,7 @@ function openRun(doc: SessionDoc): boolean {
 }
 
 async function approve(store: Store, doc: SessionDoc, item: GateItem, counts: { agree: number; voters: number }, now: number) {
-  const g = doc.gate!;
+  const g = doc.gate;
   const eps = percentEpsilon(doc);
   trySpend(doc.budget, eps); // reserved by openRun
   const a: GateApproved = { id: randomId(12), bullets: item.bullets, percent: releasePercent(counts.agree, counts.voters, eps, doc.settings.k), at: now };
@@ -108,7 +108,7 @@ async function approve(store: Store, doc: SessionDoc, item: GateItem, counts: { 
 
 /** The one decision for each item whose window just ended. */
 async function decide(store: Store, doc: SessionDoc, items: GateItem[], now: number): Promise<void> {
-  const g = doc.gate!;
+  const g = doc.gate;
   for (const item of secureShuffle(items)) {
     if (g.limitReached) return;
     const counts = await tally(store, doc, item.id);
@@ -125,7 +125,7 @@ async function decide(store: Store, doc: SessionDoc, items: GateItem[], now: num
 
 /** Release part of the pool to the class (F15-style threshold mix). */
 async function releasePool(store: Store, doc: SessionDoc, now: number): Promise<void> {
-  const g = doc.gate!;
+  const g = doc.gate;
   const free = g.open.length;
   if (g.pooled < CONFIG.live.minTaps || free >= CONFIG.gate.maxOpen) return;
   const entries = await store.hgetall(K.gatePool(doc.id));
@@ -145,7 +145,7 @@ async function releasePool(store: Store, doc: SessionDoc, now: number): Promise<
 
 export function gateDue(doc: SessionDoc, now: number): boolean {
   const g = doc.gate;
-  if (!g || g.ended) return false;
+  if (g.ended) return false;
   return (
     now - g.windowStartedAt >= CONFIG.live.minIntervalSec * 1000 ||
     g.open.some((q) => q.endsAt !== null && now >= q.endsAt)
@@ -155,7 +155,7 @@ export function gateDue(doc: SessionDoc, now: number): boolean {
 /** Lazy transitions (run under the session lock). Returns true if the document changed. */
 export async function advanceGate(store: Store, doc: SessionDoc, now: number): Promise<boolean> {
   const g = doc.gate;
-  if (!g || g.ended || !gateDue(doc, now)) return false;
+  if (g.ended || !gateDue(doc, now)) return false;
   const ending = g.open.filter((q) => q.endsAt !== null && now >= q.endsAt);
   // One decision per question, at the end of its window.
   if (!g.limitReached) await decide(store, doc, ending, now);
@@ -173,14 +173,13 @@ export async function advanceGate(store: Store, doc: SessionDoc, now: number): P
 
 /** Host ends the session: everything not approved is deleted. */
 export async function endGate(store: Store, doc: SessionDoc): Promise<void> {
-  const g = doc.gate!;
+  const g = doc.gate;
   for (const q of g.open) await store.del(K.gateVotes(doc.id, q.id));
   await store.del(K.gatePool(doc.id));
   g.open = [];
   g.pooled = 0;
   g.run = null;
   g.ended = true;
-  doc.round.phase = "ended";
 }
 
 async function mutate<T>(store: Store, doc: SessionDoc, fn: (fresh: SessionDoc) => Promise<T>): Promise<T> {
@@ -189,7 +188,7 @@ async function mutate<T>(store: Store, doc: SessionDoc, fn: (fresh: SessionDoc) 
       const raw = await store.get(K.session(doc.id));
       if (!raw) throw new GateError("Session ended", 404);
       const fresh = JSON.parse(raw) as SessionDoc;
-      if (!fresh.gate || fresh.gate.ended) throw new GateError("This session has ended", 409);
+      if (fresh.gate.ended) throw new GateError("This session has ended", 409);
       const out = await fn(fresh);
       await store.set(K.session(doc.id), JSON.stringify(fresh), exp(fresh));
       return out;
@@ -203,7 +202,7 @@ async function mutate<T>(store: Store, doc: SessionDoc, fn: (fresh: SessionDoc) 
 /** Put an approved, server-signed question into the pool: `{bullets}` only, under a random key. */
 export async function ask(store: Store, doc: SessionDoc, tokenH: string, item: PoolItem): Promise<void> {
   await mutate(store, doc, async (fresh) => {
-    const g = fresh.gate!;
+    const g = fresh.gate;
     const n = await store.incr(`${K.gateAsks(fresh.id, g.windowIndex)}:${tokenH}`, exp(fresh));
     if (n > CONFIG.gate.asksPerWindow) throw new GateError("You can ask again in a minute.", 429);
     if (g.pooled >= CONFIG.gate.maxPooled) throw new GateError("Too many questions are waiting. Try again in a minute.", 429);
@@ -218,8 +217,8 @@ export type VoteCode = "a" | "d" | "s";
 export async function vote(store: Store, doc: SessionDoc, tokenH: string, itemId: unknown, v: unknown): Promise<void> {
   if (typeof itemId !== "string" || itemId.length !== 16 || (v !== "a" && v !== "d" && v !== "s")) throw new GateError("Malformed vote", 400);
   const fresh = doc;
-  const item = fresh.gate?.open.find((q) => q.id === itemId);
-  if (!fresh.gate || fresh.gate.ended || !item) throw new GateError("Voting on this question has closed", 409);
+  const item = fresh.gate.open.find((q) => q.id === itemId);
+  if (fresh.gate.ended || !item) throw new GateError("Voting on this question has closed", 409);
   await store.hset(K.gateVotes(fresh.id, itemId), tokenH, v, exp(fresh));
 }
 
@@ -235,7 +234,7 @@ export interface StudentGateView {
 }
 
 export async function studentGateView(store: Store, doc: SessionDoc, tokenH: string): Promise<StudentGateView> {
-  const g = doc.gate!;
+  const g = doc.gate;
   const myVotes: Record<string, VoteCode> = {};
   for (const q of g.open) {
     const v = await store.hget(K.gateVotes(doc.id, q.id), tokenH);
@@ -260,7 +259,7 @@ export interface HostGateView {
 }
 
 export function hostGateView(doc: SessionDoc): HostGateView {
-  const g = doc.gate!;
+  const g = doc.gate;
   return {
     approved: g.approved,
     maxApprovals: CONFIG.gate.maxApprovals,

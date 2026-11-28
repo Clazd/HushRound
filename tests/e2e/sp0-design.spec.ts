@@ -12,14 +12,8 @@ test("styleguide renders every component in Night and Day", async ({ page, conte
   expect(await night.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(11, 20, 48)");
   expect(await day.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(247, 248, 252)");
   for (const panel of [night, day]) {
-    await expect(panel.getByTestId("im-done")).toBeVisible();
     await expect(panel.getByTestId("qr").locator("svg")).toBeVisible();
-    await expect(panel.getByTestId("weather-hero")).toHaveCount(3);
-    await expect(panel.getByTestId("below-k")).toBeVisible();
     await expect(panel.getByTestId("flag")).toHaveCount(2);
-    for (const t of ["question", "confusion", "suggestion", "praise", "concern", "mixed"]) {
-      await expect(panel.getByTestId(`tag-${t}`).first()).toBeVisible();
-    }
   }
   // Self-hosted fonts actually load.
   await page.evaluate(() => Promise.all(["800 20px 'Atkinson Hyperlegible Next'", "400 16px 'Atkinson Hyperlegible Next'"].map((f) => document.fonts.load(f))));
@@ -31,7 +25,7 @@ test("styleguide renders every component in Night and Day", async ({ page, conte
 test("no third-party requests on any static page", async ({ page, context, baseURL }) => {
   const urls: string[] = [];
   recordRequests(context, urls);
-  for (const path of ["/", "/new", "/join", "/j/ZZZZZZ", "/styleguide", "/p/doesnotexist1", "/r/doesnotexist1", "/host/doesnotexist1", "/new?mode=gate"]) {
+  for (const path of ["/", "/new", "/join", "/j/ZZZZZZ", "/styleguide", "/p/doesnotexist1", "/r/doesnotexist1", "/host/doesnotexist1"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
   }

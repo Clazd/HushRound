@@ -142,20 +142,6 @@ h2 {
   letter-spacing: -0.015em;
 }
 
-
-.sky-clear {
-  background: var(--sky-clear);
-  color: #0B1430;
-}
-.sky-cloudy {
-  background: var(--sky-cloudy);
-  color: #0B1430;
-}
-.sky-stormy {
-  background: var(--sky-stormy);
-  color: #EEF1FA;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -166,19 +152,6 @@ h2 {
   }
 }
 
-/* Gentle weather loops behind results (low contrast; §10.7). */
-@keyframes hr-drift {
-  from { transform: translateX(-10%); }
-  to { transform: translateX(10%); }
-}
-@keyframes hr-rain {
-  from { transform: translateY(-20%); }
-  to { transform: translateY(20%); }
-}
-@keyframes hr-rays {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
 @keyframes hr-twinkle {
   0%, 100% { opacity: 0.25; }
   50% { opacity: 0.55; }

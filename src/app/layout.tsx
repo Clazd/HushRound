@@ -8,7 +8,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "HushRound",
-  description: "Anonymous, account-free classroom feedback.",
+  description: "Anonymous, account-free classroom questions. The class decides which ones reach the professor.",
   referrer: "no-referrer",
   robots: { index: false, follow: false },
 };

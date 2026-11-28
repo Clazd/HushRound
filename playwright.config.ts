@@ -33,12 +33,8 @@ export default defineConfig({
         HUSHROUND_POW_BITS_CREATE: "6",
         HUSHROUND_POW_BITS_JOIN: "6",
         // Shorter windows so the tests do not wait a full minute (server-side only).
-        HUSHROUND_GRACE_SEC: "8",
-        HUSHROUND_COSIGN_SEC: "10",
         HUSHROUND_LIVE_INTERVAL_SEC: "8",
         HUSHROUND_GATE_VOTE_SEC: "14",
-        // The presenter flow uses a handful of phones; real sessions need 10 raters for an average.
-        HUSHROUND_MIN_RATERS: "3",
         NEXT_TELEMETRY_DISABLED: "1",
       },
     },

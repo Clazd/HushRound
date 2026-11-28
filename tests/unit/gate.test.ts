@@ -24,7 +24,7 @@ beforeEach(() => {
 afterEach(() => setGateNoise(null));
 
 async function gateSession(devices: number, t0 = Date.now(), k = 3) {
-  const { doc } = await createSession({ mode: "live", k }, t0, store);
+  const { doc } = await createSession({ k }, t0, store);
   const tokens: string[] = [];
   for (let i = 0; i < devices; i++) tokens.push(tokenHash(await joinSession(doc, t0, store)));
   return { doc, tokens, t0 };

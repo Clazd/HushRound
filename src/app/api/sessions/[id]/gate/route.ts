@@ -23,7 +23,7 @@ export async function POST(req: Request, ctx: RouteCtx) {
     const auth = await requireStudent(req, id);
     if ("response" in auth) return auth.response;
     const { doc, tokenH } = auth;
-    if (!doc.gate || doc.gate.ended) return json({ error: "This session has ended" }, 409);
+    if (doc.gate.ended) return json({ error: "This session has ended" }, 409);
     const body = await readJson<{ action?: unknown; text?: unknown; item?: unknown; sig?: unknown; v?: unknown }>(req, 6000);
 
     if (body.action === "vote") {
@@ -36,16 +36,11 @@ export async function POST(req: Request, ctx: RouteCtx) {
       // Checked before any AI call: an insult never even reaches the AI provider.
       if (isAbusive(text)) return json({ error: ABUSE_MESSAGE, code: "rejected" }, 422);
       if (!(await countRewrite(doc, tokenH))) return json({ error: "You've reached the limit of privacy checks for now." }, 429);
-      const preview = await rewrite(text, "Ask the class something");
+      const preview = await rewrite(text, null);
       // And after the rewrite, whatever the provider produced.
       if (isAbusive(preview.bullets.join(" "))) return json({ error: ABUSE_MESSAGE, code: "rejected" }, 422);
       const item = { bullets: preview.bullets, tag: preview.tag };
-      return json({
-        round: doc.round.n,
-        preview,
-        previewSig: signPreview(doc.id, doc.round.n, preview),
-        itemSig: signItem(doc.id, doc.round.n, item),
-      });
+      return json({ preview, previewSig: signPreview(doc.id, preview), itemSig: signItem(doc.id, item) });
     }
 
     if (body.action === "ask") {
@@ -59,7 +54,7 @@ export async function POST(req: Request, ctx: RouteCtx) {
         (TAGS as readonly unknown[]).includes(item.tag);
       const poolItem = ok ? { bullets: item.bullets as string[], tag: item.tag as (typeof TAGS)[number] } : null;
       // Only text that went through the privacy check (signed by this server) can be asked.
-      if (!poolItem || !verifyItem(doc.id, doc.round.n, poolItem, body.sig) || isAbusive(poolItem.bullets.join(" "))) {
+      if (!poolItem || !verifyItem(doc.id, poolItem, body.sig) || isAbusive(poolItem.bullets.join(" "))) {
         return json({ error: "Please run the privacy check again." }, 409);
       }
       await ask(getStore(), doc, tokenH, poolItem);

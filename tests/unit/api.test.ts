@@ -4,14 +4,12 @@ import { DELETE as sessionDELETE } from "@/app/api/sessions/[id]/route";
 import { GET as hostGET, POST as hostPOST } from "@/app/api/sessions/[id]/host/route";
 import { GET as joinGET, POST as joinPOST } from "@/app/api/join/route";
 import { GET as studentGET } from "@/app/api/sessions/[id]/student/route";
-import { POST as rewritePOST } from "@/app/api/sessions/[id]/rewrite/route";
+import { POST as gatePOST } from "@/app/api/sessions/[id]/gate/route";
 import { POST as generalizePOST } from "@/app/api/sessions/[id]/generalize/route";
-import { POST as donePOST } from "@/app/api/sessions/[id]/done/route";
-import { buildDoneBody } from "@/lib/mix/final-message";
+import { CONFIG } from "@/lib/config";
 import { isReleased } from "@/lib/privacy/release";
 import { setStore } from "@/lib/store";
 import { MemoryStore } from "@/lib/store/memory";
-import { setClusterer } from "@/lib/voice";
 import { ctx, req, solved } from "./helpers";
 
 let store: MemoryStore;
@@ -20,7 +18,6 @@ let logs: string[];
 beforeEach(() => {
   store = new MemoryStore();
   setStore(store);
-  setClusterer({ name: "none", cluster: async () => [] });
   logs = [];
   for (const level of ["log", "info", "warn", "error", "debug"] as const) {
     vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
@@ -31,7 +28,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 async function setup(k = 3) {
-  const create = await createPOST(req("/api/sessions", { method: "POST", body: { ...(await solved("create")), settings: { k, timerSec: 60, individualComments: "always" } } }));
+  const create = await createPOST(req("/api/sessions", { method: "POST", body: { ...(await solved("create")), settings: { k } } }));
   expect(create.status).toBe(201);
   const { id, hostKey } = await create.json();
   const auth = { authorization: `Bearer ${hostKey}` };
@@ -45,53 +42,58 @@ async function joinWith(code: string) {
   return (await res.json()) as { sessionId: string; token: string };
 }
 
-describe("API: end-to-end round through the route handlers", () => {
+async function later<T>(ms: number, fn: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(Date.now() + ms);
+  try {
+    return await fn();
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+const WIN = CONFIG.live.minIntervalSec * 1000;
+
+describe("API: one question through the route handlers", () => {
   it("never stores or logs the original text, and only releases through the pipeline", async () => {
     const { id, auth, code } = await setup(3);
     expect((await (await joinGET(req(`/api/join?code=${code}`))).json()).valid).toBe(true);
     expect((await (await joinGET(req(`/api/join?code=ZZZZZZ`))).json()).valid).toBe(false);
 
     const ORIGINALS = [
-      "honestly the proof on slide 12 made zero sense to me Xq7",
-      "I was sick last week so the DP part is lost on me Xq8",
-      "loved the card shuffle demo, super clear Xq9",
+      "honestly the proof on slide 12 made zero sense, can u redo it Xq7",
+      "I was sick last week so can you explain the DP part again Xq8",
+      "why does the card shuffle demo need a random key?? Xq9",
     ];
     const students = await Promise.all(ORIGINALS.map(() => joinWith(code)));
-    const bodies: string[] = [];
     for (let i = 0; i < students.length; i++) {
       const h = { "x-device-token": students[i].token };
-      const r = await rewritePOST(req(`/api/sessions/${id}/rewrite`, { method: "POST", headers: h, body: { text: ORIGINALS[i] } }), ctx(id));
+      const r = await gatePOST(req(`/api/sessions/${id}/gate`, { method: "POST", headers: h, body: { action: "check", text: ORIGINALS[i] } }), ctx(id));
       expect(r.status).toBe(200);
       let out = await r.json();
       const quasi = out.preview.flags.findIndex((f: { kind: string }) => f.kind === "quasi");
       if (quasi >= 0) {
         const g = await generalizePOST(
-          req(`/api/sessions/${id}/generalize`, { method: "POST", headers: h, body: { preview: out.preview, previewSig: out.previewSig, round: out.round, flagIndex: quasi } }),
+          req(`/api/sessions/${id}/generalize`, { method: "POST", headers: h, body: { preview: out.preview, previewSig: out.previewSig, flagIndex: quasi } }),
           ctx(id),
         );
         expect(g.status).toBe(200);
         out = await g.json();
       }
-      const body = buildDoneBody(out.round, {
-        v: 1,
-        kind: "real",
-        item: { bullets: out.preview.bullets, tag: out.preview.tag },
-        sig: out.itemSig,
-      });
-      bodies.push(body);
-      const d = await donePOST(new Request(`http://localhost/api/sessions/${id}/done`, { method: "POST", headers: h, body }), ctx(id));
-      expect(d.status).toBe(200);
-      expect(await d.json()).toEqual({ ok: true });
+      const sent = await gatePOST(
+        req(`/api/sessions/${id}/gate`, { method: "POST", headers: h, body: { action: "ask", item: { bullets: out.preview.bullets, tag: out.preview.tag }, sig: out.itemSig } }),
+        ctx(id),
+      );
+      expect(sent.status).toBe(200);
+      expect(await sent.json()).toEqual({ ok: true });
     }
-    // A non-writer: same body size, same response.
-    const lurker = await joinWith(code);
-    const dummyBody = buildDoneBody(1, { v: 1, kind: "dummy" });
-    expect(dummyBody.length).toBe(bodies[0].length);
-    const dd = await donePOST(
-      new Request(`http://localhost/api/sessions/${id}/done`, { method: "POST", headers: { "x-device-token": lurker.token }, body: dummyBody }),
+
+    // Unsigned or tampered text never enters the pool.
+    const forged = await gatePOST(
+      req(`/api/sessions/${id}/gate`, { method: "POST", headers: { "x-device-token": students[0].token }, body: { action: "ask", item: { bullets: ["Forged?"], tag: "question" }, sig: "0".repeat(64) } }),
       ctx(id),
     );
-    expect(await dd.json()).toEqual({ ok: true });
+    expect(forged.status).toBe(409);
 
     // Originals are nowhere: not in the store, not in logs.
     const dump = store.dumpAll();
@@ -103,23 +105,18 @@ describe("API: end-to-end round through the route handlers", () => {
     // Device tokens are not stored in the clear.
     for (const s of students) expect(dump).not.toContain(s.token);
 
-    // End the round early, let the grace pass, and read the results.
-    await hostPOST(req(`/api/sessions/${id}/host`, { method: "POST", headers: auth, body: { action: "end" } }), ctx(id));
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(Date.now() + 25_000);
-    const view = await (await hostGET(req(`/api/sessions/${id}/host`, { headers: auth }), ctx(id))).json();
-    vi.useRealTimers();
-    expect(view.round.phase).toBe("released");
-    expect(view.batch.items).toHaveLength(3);
-    expect(JSON.stringify(view.batch)).not.toMatch(/sick last week/i);
-    // Every count in the response is a Released value.
-    for (const r of Object.values(view.batch.aggregates.tags)) expect(isReleased(r)).toBe(true);
+    // After one release window the class sees the batch; the professor still sees nothing.
+    const [sv, view] = await later(WIN, async () => [
+      await (await studentGET(req(`/api/sessions/${id}/student`, { headers: { "x-device-token": students[0].token } }), ctx(id))).json(),
+      await (await hostGET(req(`/api/sessions/${id}/host`, { headers: auth }), ctx(id))).json(),
+    ]);
+    expect(sv.gate.open).toHaveLength(3);
+    expect(JSON.stringify(sv)).not.toMatch(/sick last week/i);
+    expect(view.gate.approved).toEqual([]);
+    expect(view.gate).not.toHaveProperty("open");
     expect(view.joined === null || isReleased(view.joined)).toBe(true);
     assertNoRawCounts(view);
-
-    const sv = await (await studentGET(req(`/api/sessions/${id}/student`, { headers: { "x-device-token": students[0].token } }), ctx(id))).json();
     assertNoRawCounts(sv);
-    expect(sv.sentFinal).toBe(true);
   });
 
   it("rejects bad host keys, bad tokens and failed bot checks", async () => {
@@ -145,10 +142,10 @@ describe("API: end-to-end round through the route handlers", () => {
 
 /**
  * Walk a response: any key that names a count about students must hold a
- * Released value. Timestamps, settings, ε and round numbers are not counts.
+ * Released value. Timestamps, settings and ε are not counts.
  */
 function assertNoRawCounts(obj: unknown, path = ""): void {
-  const ALLOWED_NUMBERS = /(^|\.)(now|n|writingEndsAt|closingEndsAt|pausedRemainingMs|joinCodeRotatesAt|expiresAt|releasedAt|round|k|kc|timerSec|expectedClassSize|spent|cap|remaining|cosignEndsAt|alertPercent|percent|failedWindows)$/;
+  const ALLOWED_NUMBERS = /(^|\.)(now|joinCodeRotatesAt|expiresAt|endsAt|at|k|expectedClassSize|spent|cap|remaining|maxApprovals)$/;
   if (typeof obj === "number") {
     expect(path, `raw number at ${path}`).toMatch(ALLOWED_NUMBERS);
     return;
@@ -160,41 +157,44 @@ function assertNoRawCounts(obj: unknown, path = ""): void {
   }
 }
 
-describe("Phase 1 done-when: a 30-student session end to end", () => {
-  it("runs 30 devices through join → check → I'm done → release", async () => {
+describe("a 30-student session end to end", () => {
+  it("30 devices: every vote request is the same size, and only approved questions reach the host", async () => {
     const { id, auth, code } = await setup(5);
-    const devices = [];
+    const devices: { sessionId: string; token: string }[] = [];
     for (let i = 0; i < 30; i++) devices.push(await joinWith(code));
-    const sizes = new Set<number>();
-    let writers = 0;
-    for (let i = 0; i < devices.length; i++) {
+    for (let i = 0; i < 4; i++) {
       const h = { "x-device-token": devices[i].token };
-      let body: string;
-      if (i % 3 !== 2) {
-        writers++;
-        const r = await rewritePOST(
-          req(`/api/sessions/${id}/rewrite`, { method: "POST", headers: h, body: { text: `comment ${i}: the pace in part ${i % 4} was too fast` } }),
-          ctx(id),
-        );
-        const out = await r.json();
-        body = buildDoneBody(out.round, { v: 1, kind: "real", item: { bullets: out.preview.bullets, tag: out.preview.tag }, sig: out.itemSig });
-      } else {
-        body = buildDoneBody(1, { v: 1, kind: "dummy" });
-      }
-      sizes.add(body.length);
-      const d = await donePOST(new Request(`http://localhost/api/sessions/${id}/done`, { method: "POST", headers: h, body }), ctx(id));
-      expect(d.status).toBe(200);
+      const out = await (await gatePOST(req(`/api/sessions/${id}/gate`, { method: "POST", headers: h, body: { action: "check", text: `Can you go over part ${i + 1} again?` } }), ctx(id))).json();
+      const sent = await gatePOST(
+        req(`/api/sessions/${id}/gate`, { method: "POST", headers: h, body: { action: "ask", item: { bullets: out.preview.bullets, tag: out.preview.tag }, sig: out.itemSig } }),
+        ctx(id),
+      );
+      expect(sent.status).toBe(200);
     }
+    const open = await later(WIN, async () => (await (await studentGET(req(`/api/sessions/${id}/student`, { headers: { "x-device-token": devices[0].token } }), ctx(id))).json()).gate.open);
+    expect(open.length).toBeGreaterThanOrEqual(3);
+    const sizes = new Set<number>();
+    await later(WIN, async () => {
+      for (const [i, d] of devices.entries()) {
+        for (const q of open) {
+          const body = JSON.stringify({ action: "vote", item: q.id, v: i % 5 === 0 ? "s" : i % 4 === 0 ? "d" : "a" });
+          sizes.add(body.length);
+          const r = await gatePOST(new Request(`http://localhost/api/sessions/${id}/gate`, { method: "POST", headers: { "x-device-token": d.token }, body }), ctx(id));
+          expect(r.status).toBe(200);
+        }
+      }
+    });
     expect(sizes.size).toBe(1);
-    await hostPOST(req(`/api/sessions/${id}/host`, { method: "POST", headers: auth, body: { action: "end" } }), ctx(id));
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(Date.now() + 25_000);
-    const view = await (await hostGET(req(`/api/sessions/${id}/host`, { headers: auth }), ctx(id))).json();
-    vi.useRealTimers();
-    expect(view.round.phase).toBe("released");
-    expect(view.batch.items).toHaveLength(writers);
-    // The batch order is not the submission order (with 20 items, identity order has probability 1/20!).
-    const order = view.batch.items.map((it: { bullets: string[] }) => Number(it.bullets[0].match(/comment (\d+)/i)?.[1]));
-    expect(order).not.toEqual([...order].sort((a: number, b: number) => a - b));
+    const view = await later(WIN + CONFIG.gate.voteWindowSec * 1000, async () => (await (await hostGET(req(`/api/sessions/${id}/host`, { headers: auth }), ctx(id))).json()));
+    for (const a of view.gate.approved) {
+      expect(Object.keys(a).sort()).toEqual(["at", "bullets", "id", "percent"]);
+      expect(isReleased(a.percent)).toBe(true);
+    }
+    assertNoRawCounts(view);
+    const end = await hostPOST(req(`/api/sessions/${id}/host`, { method: "POST", headers: auth, body: { action: "end" } }), ctx(id));
+    expect(end.status).toBe(200);
+    expect((await end.json()).gate.ended).toBe(true);
+    const bad = await hostPOST(req(`/api/sessions/${id}/host`, { method: "POST", headers: auth, body: { action: "next" } }), ctx(id));
+    expect(bad.status).toBe(400);
   });
 });

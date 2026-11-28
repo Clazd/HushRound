@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * F21 Class Gate screens: S10 Ask + S11 Vote (phone, Night) and the approved
+ * Class Gate screens (F21): S10 Ask + S11 Vote (phone, Night) and the approved
  * questions board (projector, Day). The projector only ever receives
  * approved items, so it can't show anything else.
  */
@@ -41,7 +41,7 @@ function VoteButtons({ value, onVote, skip = true }: { value: Vote | undefined; 
 }
 
 export function GateStudent({ id, view, headers, now }: { id: string; view: StudentView; headers: Headers; now: number }) {
-  const g = view.gate!;
+  const g = view.gate;
   const [mine, setMine] = useState<Record<string, Vote>>({});
   const votes = { ...g.myVotes, ...mine };
   const [draft, setDraft] = useState("");
@@ -78,7 +78,7 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
     const res = await api<RewriteResponse>(`/api/sessions/${id}/generalize`, {
       method: "POST",
       headers: headers(),
-      body: { preview: check.preview, previewSig: check.previewSig, round: check.round, flagIndex },
+      body: { preview: check.preview, previewSig: check.previewSig, flagIndex },
     });
     if (res.ok) setCheck(res.data);
     else setError(res.error);
@@ -188,8 +188,20 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
 
 // ---------------------------------------------------------------- projector
 
-export function GateBoard({ view, joinUrl, corner }: { view: HostView; joinUrl: string; corner: React.ReactNode }) {
-  const g = view.gate!;
+export function GateBoard({
+  view,
+  joinUrl,
+  corner,
+  offline = false,
+  error = null,
+}: {
+  view: HostView;
+  joinUrl: string;
+  corner: React.ReactNode;
+  offline?: boolean;
+  error?: string | null;
+}) {
+  const g = view.gate;
   const items = [...g.approved].reverse();
   return (
     <ProjectorStage qr={<QRPanel url={joinUrl} code={view.joinCode} />} qrShare={36} testId="gate-board">
@@ -227,6 +239,16 @@ export function GateBoard({ view, joinUrl, corner }: { view: HostView; joinUrl: 
           {g.ended ? "Session ended." : g.limitReached ? "The screen is full for this session. Start a new session for more." : ""}
         </p>
       </div>
+      {(offline || error) && (
+        <div className="space-y-2">
+          {offline && <p className="text-xl text-fg-muted">Offline. Retrying…</p>}
+          {error && (
+            <p role="alert" className="text-xl text-tag-concern">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
     </ProjectorStage>
   );
 }

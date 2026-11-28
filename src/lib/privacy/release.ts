@@ -29,7 +29,7 @@ export interface ReleaseOptions {
   noise?: (epsilon: number, sensitivity: number) => number;
 }
 
-/** Internal result: the noisy value is kept so post-processing (e.g. weather) can use it. */
+/** Internal result: the noisy value is kept so post-processing can use it. */
 export interface NoisyCount {
   noisy: number;
   released: Released;
@@ -53,20 +53,6 @@ export function fromNoisy(noisy: number, k: number): Released {
   return Object.freeze({ released: true as const, display: `~${v}`, value: v });
 }
 
-/**
- * Histogram where each device contributes to at most one bin: under
- * add/remove-one-device neighbours the L1 sensitivity is 1, so every bin gets
- * independent noise at the full ε and the whole histogram costs ε once.
- */
-export function releaseHistogram<K extends string>(
-  counts: Record<K, number>,
-  opts: ReleaseOptions,
-): Record<K, NoisyCount> {
-  const out = {} as Record<K, NoisyCount>;
-  for (const key of Object.keys(counts) as K[]) out[key] = releaseCount(counts[key], opts);
-  return out;
-}
-
 export function isReleased(x: unknown): x is Released {
   return (
     typeof x === "object" &&
@@ -76,26 +62,6 @@ export function isReleased(x: unknown): x is Released {
     ((x as Released).value === null || typeof (x as Released).value === "number") &&
     Object.keys(x).length === 3
   );
-}
-
-/** Shown once the ε cap is reached: no new number is released (§8.5). */
-export function frozenReleased(): Released {
-  return Object.freeze({ released: true as const, display: "—", value: null });
-}
-
-/**
- * F12: DP average of scores clamped to [lo, hi]. The sum has sensitivity
- * (hi − lo); n is the number of raters. Shown as "~3.8".
- */
-export function releaseAverage(
-  sum: number,
-  n: number,
-  opts: { epsilon: number; lo: number; hi: number; noise?: (epsilon: number, sensitivity: number) => number },
-): Released {
-  const noise = opts.noise ?? discreteLaplace;
-  const avg = Math.min(opts.hi, Math.max(opts.lo, (sum + noise(opts.epsilon, opts.hi - opts.lo)) / n));
-  const v = Math.round(avg * 10) / 10;
-  return Object.freeze({ released: true as const, display: `~${v.toFixed(1)}`, value: v });
 }
 
 /**

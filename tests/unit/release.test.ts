@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { newBudget, remaining, trySpend } from "@/lib/privacy/budget";
 import { discreteLaplace, discreteLaplaceVariance } from "@/lib/privacy/noise";
-import { fromNoisy, isReleased, releaseCount, releaseHistogram, SUPPRESSED_LABEL } from "@/lib/privacy/release";
-import { weatherFromNoisy } from "@/lib/privacy/weather";
+import { fromNoisy, isReleased, releaseCount, releasePercent, SUPPRESSED_LABEL } from "@/lib/privacy/release";
 
 describe("discrete Laplace noise", () => {
   it("is integer, centred on 0, with the expected variance", () => {
@@ -57,10 +56,12 @@ describe("F8 release pipeline", () => {
     expect(releaseCount(0, { epsilon: 1, k: 0, noise: () => -7 }).noisy).toBe(0);
   });
 
-  it("releases a histogram with independent noise per bin", () => {
-    const h = releaseHistogram({ a: 10, b: 0 }, { epsilon: 0.5, k: 3 });
-    expect(isReleased(h.a.released)).toBe(true);
-    expect(isReleased(h.b.released)).toBe(true);
+  it("releases '~N% agree' rounded to 5%, and no number when the noisy voter count is below k", () => {
+    const zero = () => 0;
+    expect(releasePercent(13, 20, 0.3, 5, zero)).toMatchObject({ display: "~65%", value: 65 });
+    expect(releasePercent(3, 4, 0.3, 5, zero)).toMatchObject({ display: "", value: null });
+    expect(releasePercent(25, 20, 0.3, 5, () => 5).value).toBeLessThanOrEqual(100);
+    expect(isReleased(releasePercent(10, 20, 0.3, 5))).toBe(true);
   });
 
   it("isReleased rejects raw numbers and look-alikes", () => {
@@ -83,14 +84,5 @@ describe("ε budget", () => {
 
   it("High privacy halves the budget", () => {
     expect(newBudget("high").cap).toBe(2.5);
-  });
-});
-
-describe("weather (post-processing)", () => {
-  it("maps noisy sentiment to clear / cloudy / stormy", () => {
-    expect(weatherFromNoisy({ praise: 12, mixed: 1, concern: 1 }, 5).weather).toBe("clear");
-    expect(weatherFromNoisy({ praise: 1, mixed: 2, concern: 10 }, 5).weather).toBe("stormy");
-    expect(weatherFromNoisy({ praise: 5, mixed: 3, concern: 5 }, 5).weather).toBe("cloudy");
-    expect(weatherFromNoisy({ praise: 1, mixed: 0, concern: 1 }, 5).weather).toBe("cloudy");
   });
 });

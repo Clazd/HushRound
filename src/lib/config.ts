@@ -16,11 +16,7 @@ export const CONFIG = {
   /** How long a code keeps working after it leaves the screen. */
   joinCodeGraceSec: 120,
   joinCodeLength: 6,
-  /** After the writing timer ends, everyone gets this long to tap "I'm done" (F3). */
-  closingGraceSec: intEnv("HUSHROUND_GRACE_SEC", 20),
-  /** Timer presets (H2). */
-  timerPresetsSec: [120, 300, 600] as const,
-  /** F6 k-threshold: default 5, host can raise it, never below 3. */
+  /** k-threshold: minimum voters per question. Default 5, host can raise it, never below 3. */
   defaultK: 5,
   minK: 3,
   maxK: 50,
@@ -28,16 +24,6 @@ export const CONFIG = {
   minMeaningfulClassSize: 5,
   /** §8.5 budget (Standard). High privacy halves every value, including the cap. */
   epsilon: {
-    /** Per round: the tag histogram. The weather is derived from it (post-processing, free). */
-    tags: 0.5,
-    /** Per round: Class Voice cluster counts (F7). */
-    classVoice: 0.5,
-    /** Per round: co-sign counts (F13), sensitivity 3. */
-    cosign: 0.5,
-    /** Per round, only when a context question is on: the safe breakdown (F14). */
-    breakdown: 0.5,
-    /** Per rubric criterion in a presenter report (F12), sensitivity 4. */
-    rubricCriterion: 0.5,
     /** Class Gate (F21): one Sparse Vector run per approved question (classes of 60+). */
     gateDecision: 0.5,
     /** Class Gate in classes under 60: twice the budget per decision, so decisions are reliable (owner's choice). */
@@ -55,20 +41,8 @@ export const CONFIG = {
    * the whole series costs a single ε (parallel composition).
    */
   joinedWindows: { firstSec: 20, count: 9 },
-  /** F7 Class Voice: minimum cluster size, and the class size under which only the summary is shown. */
-  defaultKc: 3,
-  summaryOnlyBelow: 15,
-  /** F13 co-sign: window after the reveal, and statements per device. */
-  cosignWindowSec: intEnv("HUSHROUND_COSIGN_SEC", 60),
-  cosignMax: 3,
   /** Live questions (F21): questions are released to the class in batches of at least 3, at most once per window. */
   live: { minTaps: 3, minIntervalSec: intEnv("HUSHROUND_LIVE_INTERVAL_SEC", 60) },
-  /** F14 safe breakdown checks. */
-  breakdown: { k: 5, l: 2, t: 0.25, maxOptions: 5 },
-  /** F12 rubric criteria (scores clamped to 1–5). */
-  rubric: ["overall"] as const,
-  /** F12: below this many raters the noise swamps an average (±0.8 at 10), so no average is shown or paid for. */
-  rubricMinRaters: intEnv("HUSHROUND_MIN_RATERS", 10),
   /** F21 Class Gate (docs/features/class-gate.md). */
   gate: {
     /** Share of VOTERS that must agree (owner's decision 1 and 4). */
@@ -86,14 +60,12 @@ export const CONFIG = {
   },
   /** Hard cap on AI calls per session, so abuse can only ever cost a little. */
   aiCallsPerSession: 600,
-  /** F3 fixed-size final message. */
-  finalPayloadBytes: 1536,
   /** F2 standard format. */
   format: { maxBullets: 3, targetWordsPerBullet: 20, hardWordsPerBullet: 25 },
   /** Max characters a student can type. */
   maxInputChars: 1000,
-  /** AI calls a device may make per round (cost / abuse limit). */
-  rewritesPerRound: 12,
+  /** Privacy checks (AI calls) a device may make per session (cost / abuse limit). */
+  rewritesPerDevice: 12,
   /** Bot check (proof of work) difficulty in leading zero bits. */
   powBits: {
     create: intEnv("HUSHROUND_POW_BITS_CREATE", 18),
