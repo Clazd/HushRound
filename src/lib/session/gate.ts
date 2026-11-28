@@ -4,8 +4,12 @@
  *
  * - Ask: the question goes through the privacy check (rewrite, flags, insult
  *   filter) and, once approved by its author, into a pool as `{bullets}` only.
- * - Mix: like F15, questions are released to the CLASS in batches of at
- *   least 3, at most once per window, with a random part kept back.
+ * - Mix: a threshold-or-timeout pool mix. Questions are released to the
+ *   CLASS in batches of at least 3, at most once per window, with a random
+ *   part kept back. If fewer than 3 are waiting, they still go out once the
+ *   pool has waited CONFIG.gate.maxWaitSec, so a lone question in a quiet
+ *   class is never stuck (its anonymity set is then everyone who could have
+ *   been typing during that wait).
  * - Vote: every phone sees the same list of released questions and
  *   can Agree / Disagree / Skip, one vote per device, changeable.
  * - Approve: each question is decided ONCE, when its 3-minute voting window
@@ -45,6 +49,7 @@ export function newGateState(now: number): GateState {
     windowStartedAt: now,
     windowIndex: 1,
     pooled: 0,
+    pooledSince: null,
     open: [],
     approved: [],
     run: null,
@@ -123,24 +128,46 @@ async function decide(store: Store, doc: SessionDoc, items: GateItem[], now: num
   }
 }
 
-/** Release part of the pool to the class (F15-style threshold mix). */
+/** The pool has waited long enough: release what is there even if it is fewer than 3. */
+function timedOut(g: GateState, now: number): boolean {
+  return g.pooled > 0 && g.pooledSince != null && now - g.pooledSince >= CONFIG.gate.maxWaitSec * 1000;
+}
+
+/**
+ * Release part of the pool to the class: a threshold-or-timeout mix.
+ * - 3 or more waiting: a random batch of at least 3 goes out, the rest stay.
+ * - Fewer than 3, but the pool has waited maxWaitSec: all of them go out.
+ */
 async function releasePool(store: Store, doc: SessionDoc, now: number): Promise<void> {
   const g = doc.gate;
   const free = g.open.length;
-  if (g.pooled < CONFIG.live.minTaps || free >= CONFIG.gate.maxOpen) return;
+  if (g.pooled === 0 || free >= CONFIG.gate.maxOpen) return;
   const entries = await store.hgetall(K.gatePool(doc.id));
   const fields = Object.keys(entries);
-  if (fields.length < CONFIG.live.minTaps) return;
-  // A random part stays behind (never so much that fewer than 3 go out), so a
-  // release doesn't reveal which question arrived last.
-  const keep = randomInt(fields.length - CONFIG.live.minTaps + 1);
-  const out = secureShuffle(fields).slice(0, Math.min(fields.length - keep, CONFIG.gate.maxOpen - free + CONFIG.live.minTaps));
+  if (fields.length === 0) return;
+  let out: string[];
+  if (fields.length >= CONFIG.live.minTaps) {
+    // A random part stays behind (never so much that fewer than 3 go out), so a
+    // release doesn't reveal which question arrived last.
+    const keep = randomInt(fields.length - CONFIG.live.minTaps + 1);
+    out = secureShuffle(fields).slice(0, Math.min(fields.length - keep, CONFIG.gate.maxOpen - free + CONFIG.live.minTaps));
+  } else if (timedOut(g, now)) {
+    out = secureShuffle(fields);
+  } else return;
+  const tau = agreeShare(doc);
   for (const f of out) {
     const item = JSON.parse(entries[f]) as PoolItem;
-    g.open.push({ id: randomId(12), bullets: item.bullets, tau: CONFIG.gate.questionTau, endsAt: now + CONFIG.gate.voteWindowSec * 1000 });
+    g.open.push({ id: randomId(12), bullets: item.bullets, tau, endsAt: now + CONFIG.gate.voteWindowSec * 1000 });
   }
   await store.hdel(K.gatePool(doc.id), ...out);
   g.pooled = fields.length - out.length;
+  // Questions kept back start a new wait (bounded: they go out by the next timeout at the latest).
+  g.pooledSince = g.pooled > 0 ? now : null;
+}
+
+/** Share of voters that must agree: the host's choice, half by default. */
+export function agreeShare(doc: SessionDoc): number {
+  return doc.settings.agreeShare ?? CONFIG.gate.questionTau;
 }
 
 export function gateDue(doc: SessionDoc, now: number): boolean {
@@ -148,6 +175,7 @@ export function gateDue(doc: SessionDoc, now: number): boolean {
   if (g.ended) return false;
   return (
     now - g.windowStartedAt >= CONFIG.live.minIntervalSec * 1000 ||
+    (!g.limitReached && timedOut(g, now)) ||
     g.open.some((q) => q.endsAt !== null && now >= q.endsAt)
   );
 }
@@ -162,11 +190,22 @@ export async function advanceGate(store: Store, doc: SessionDoc, now: number): P
   // Windows that ended: the question and every vote on it are deleted, unseen by the professor.
   for (const q of ending) await store.del(K.gateVotes(doc.id, q.id));
   g.open = g.open.filter((q) => q.endsAt === null || now < q.endsAt);
-  // Release window: show the next batch of questions to the class.
-  if (now - g.windowStartedAt >= CONFIG.live.minIntervalSec * 1000) {
-    await releasePool(store, doc, now);
+  // Release window (or a lone question has waited long enough): show the next
+  // questions to the class. Once the screen is full, nothing new goes out:
+  // votes could no longer change anything.
+  const windowOver = now - g.windowStartedAt >= CONFIG.live.minIntervalSec * 1000;
+  if (!g.limitReached && (windowOver || timedOut(g, now))) await releasePool(store, doc, now);
+  if (windowOver) {
     g.windowStartedAt = now;
     g.windowIndex++;
+  }
+  // The screen is full: questions still being voted on can't be approved any more.
+  if (g.limitReached) {
+    for (const q of g.open) await store.del(K.gateVotes(doc.id, q.id));
+    g.open = [];
+    await store.del(K.gatePool(doc.id));
+    g.pooled = 0;
+    g.pooledSince = null;
   }
   return true;
 }
@@ -178,6 +217,7 @@ export async function endGate(store: Store, doc: SessionDoc): Promise<void> {
   await store.del(K.gatePool(doc.id));
   g.open = [];
   g.pooled = 0;
+  g.pooledSince = null;
   g.run = null;
   g.ended = true;
 }
@@ -200,13 +240,16 @@ async function mutate<T>(store: Store, doc: SessionDoc, fn: (fresh: SessionDoc) 
 }
 
 /** Put an approved, server-signed question into the pool: `{bullets}` only, under a random key. */
-export async function ask(store: Store, doc: SessionDoc, tokenH: string, item: PoolItem): Promise<void> {
+export async function ask(store: Store, doc: SessionDoc, tokenH: string, item: PoolItem, now = Date.now()): Promise<void> {
   await mutate(store, doc, async (fresh) => {
     const g = fresh.gate;
+    if (g.limitReached) throw new GateError("The screen is full for this session. New questions need a new session.", 409);
     const n = await store.incr(`${K.gateAsks(fresh.id, g.windowIndex)}:${tokenH}`, exp(fresh));
     if (n > CONFIG.gate.asksPerWindow) throw new GateError("You can ask again in a minute.", 429);
     if (g.pooled >= CONFIG.gate.maxPooled) throw new GateError("Too many questions are waiting. Try again in a minute.", 429);
     await store.hset(K.gatePool(fresh.id), randomId(16), JSON.stringify({ bullets: item.bullets, tag: item.tag }), exp(fresh));
+    // Only WHEN THE POOL STARTED WAITING is kept (for the timeout), never a time per question.
+    if (g.pooled === 0 || g.pooledSince == null) g.pooledSince = now;
     g.pooled++;
   });
 }
@@ -228,7 +271,10 @@ export interface StudentGateView {
   /** The same list for every phone: the released questions. */
   open: { id: string; bullets: string[]; endsAt: number | null }[];
   myVotes: Record<string, VoteCode>;
+  /** What is on the big screen (the same for everyone). */
   approved: GateApproved[];
+  /** Share of voters that must agree, for the explanation on the phone. */
+  agreeShare: number;
   limitReached: boolean;
   ended: boolean;
 }
@@ -244,6 +290,7 @@ export async function studentGateView(store: Store, doc: SessionDoc, tokenH: str
     open: g.open.map((q) => ({ id: q.id, bullets: q.bullets, endsAt: q.endsAt })),
     myVotes,
     approved: g.approved,
+    agreeShare: agreeShare(doc),
     limitReached: g.limitReached,
     ended: g.ended,
   };
@@ -252,6 +299,9 @@ export async function studentGateView(store: Store, doc: SessionDoc, tokenH: str
 /** The professor's screen: approved items ONLY. Never open questions, never counts. */
 export interface HostGateView {
   approved: GateApproved[];
+  /** True while the class is voting on something. Every phone already shows that list, so this reveals nothing new. */
+  voting: boolean;
+  agreeShare: number;
   maxApprovals: number;
   limitReached: boolean;
   ended: boolean;
@@ -262,6 +312,8 @@ export function hostGateView(doc: SessionDoc): HostGateView {
   const g = doc.gate;
   return {
     approved: g.approved,
+    voting: g.open.length > 0,
+    agreeShare: agreeShare(doc),
     maxApprovals: CONFIG.gate.maxApprovals,
     limitReached: g.limitReached,
     ended: g.ended,

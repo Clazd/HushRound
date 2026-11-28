@@ -145,7 +145,7 @@ describe("API: one question through the route handlers", () => {
  * Released value. Timestamps, settings and ε are not counts.
  */
 function assertNoRawCounts(obj: unknown, path = ""): void {
-  const ALLOWED_NUMBERS = /(^|\.)(now|joinCodeRotatesAt|expiresAt|endsAt|at|k|expectedClassSize|spent|cap|remaining|maxApprovals)$/;
+  const ALLOWED_NUMBERS = /(^|\.)(now|joinCodeRotatesAt|expiresAt|endsAt|at|k|expectedClassSize|spent|cap|remaining|maxApprovals|agreeShare)$/;
   if (typeof obj === "number") {
     expect(path, `raw number at ${path}`).toMatch(ALLOWED_NUMBERS);
     return;

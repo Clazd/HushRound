@@ -8,6 +8,8 @@ export interface SessionSettings {
   k: number;
   /** For the n−1 / fake-device warning. Optional. */
   expectedClassSize: number | null;
+  /** Share of voters that must agree for a question to reach the screen (one of CONFIG.gate.agreeShares). */
+  agreeShare: number;
 }
 
 export interface JoinedState {
@@ -54,6 +56,8 @@ export interface GateState {
   windowIndex: number;
   /** TRUE number of questions waiting in the pool. Never in a view. */
   pooled: number;
+  /** When the pool last started waiting (one time for the whole pool, never per question), for the timeout. Never in a view. */
+  pooledSince: number | null;
   open: GateItem[];
   approved: GateApproved[];
   /** Current Sparse Vector run (its ε is already spent). Never in a view. */

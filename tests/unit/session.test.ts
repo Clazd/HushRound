@@ -107,7 +107,7 @@ describe("SP1: sessions, joining, expiry", () => {
 describe("sessions are live questions only", () => {
   it("settings keep only what live questions use; old feedback settings are ignored", () => {
     const s = normaliseSettings({ k: 1, privacyLevel: "high", expectedClassSize: 40, ...({ mode: "timed", timerSec: 300, prompt: "x" } as object) });
-    expect(s).toEqual({ privacyLevel: "high", k: CONFIG.minK, expectedClassSize: 40 });
+    expect(s).toEqual({ privacyLevel: "high", k: CONFIG.minK, expectedClassSize: 40, agreeShare: 0.5 });
   });
 
   it("a new session starts open for questions, with only the joined counter's ε spent", async () => {

@@ -96,7 +96,7 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
     if (res.ok) {
       setDraft("");
       setCheck(null);
-      setNotice("Sent. It will appear together with other questions, so nobody knows it's yours.");
+      setNotice(`Sent. It goes to the class together with other questions, or on its own within about ${Math.round(CONFIG.gate.maxWaitSec / 60)} minutes if few others are asking.`);
     } else setError(res.error);
   }
 
@@ -110,22 +110,28 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
     );
   }
 
+  const share = g.agreeShare >= 0.5 ? "about half" : "about a third of";
+  if (g.limitReached) {
+    return (
+      <div className="space-y-8" data-testid="gate">
+        <p role="status" className="rounded-[var(--radius-input)] border-l-4 border-accent bg-surface p-4" data-testid="gate-limit">
+          The big screen is full for this session, so no new questions can be asked. A new session is needed for more.
+        </p>
+        <OnScreen approved={g.approved} />
+      </div>
+    );
+  }
+
   const questions = g.open;
   return (
     <div className="space-y-8" data-testid="gate">
-      {g.limitReached && (
-        <p role="status" className="rounded-[var(--radius-input)] border-l-4 border-accent bg-surface p-3 text-sm" data-testid="gate-limit">
-          The screen is full for this session. You can still vote.
-        </p>
-      )}
-
       <section className="space-y-3" aria-labelledby="class-questions">
         <h2 id="class-questions" className="flex items-center gap-2 font-heading text-xl font-bold">
           <MessageCircleQuestion aria-hidden className="size-5" /> Questions from the class
         </h2>
         {questions.length === 0 ? (
           <p className="text-fg-muted" data-testid="no-questions">
-            None yet.
+            None to vote on right now.
           </p>
         ) : (
           questions.map((q) => (
@@ -136,17 +142,19 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
                 </p>
               ))}
               <VoteButtons value={votes[q.id]} onVote={(v) => castVote(q.id, v)} />
-              {q.endsAt && <p className="text-xs tabular text-fg-muted">{formatClock(q.endsAt - now)} left</p>}
+              {q.endsAt && <p className="text-xs tabular text-fg-muted">{formatClock(q.endsAt - now)} left to vote</p>}
             </article>
           ))
         )}
-        <p className="text-xs text-fg-muted">If about half the voters agree, it goes on the big screen.</p>
+        <p className="text-xs text-fg-muted" data-testid="gate-rule">
+          If {share} the voters agree, it goes on the big screen. Otherwise it is deleted and nobody else sees it.
+        </p>
       </section>
 
       <section className="space-y-3" aria-label="Ask a question">
         {stage === "check" && check ? (
           <div className="space-y-4" data-testid="gate-check">
-            <h3 className="font-heading text-lg font-bold">This is what the class will see</h3>
+            <h3 className="font-heading text-lg font-bold">Check your question</h3>
             <PrivacyCheckCard original={draft} bullets={check.preview.bullets} />
             {check.preview.flags.map((f, i) =>
               f.kind === "quasi" ? (
@@ -161,6 +169,10 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
               </PrimaryButton>
               <SecondaryButton onClick={() => setStage("write")}>Edit</SecondaryButton>
             </div>
+            <p className="text-xs text-fg-muted">
+              Questions wait so they go out together and nobody can tell which one is yours. If few others are asking, yours may go out on its own
+              after about {Math.round(CONFIG.gate.maxWaitSec / 60)} minutes.
+            </p>
           </div>
         ) : (
           <>
@@ -182,7 +194,29 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
         )}
         <p className="text-xs text-fg-muted">Your words are reworded so your writing style stays private.</p>
       </section>
+
+      <OnScreen approved={g.approved} />
     </div>
+  );
+}
+
+/** The same list the big screen shows, so students can see what passed without looking up. */
+function OnScreen({ approved }: { approved: StudentView["gate"]["approved"] }) {
+  if (approved.length === 0) return null;
+  return (
+    <section className="space-y-3" aria-labelledby="on-screen" data-testid="on-screen">
+      <h2 id="on-screen" className="flex items-center gap-2 font-heading text-xl font-bold">
+        <Megaphone aria-hidden className="size-5" /> On the big screen
+      </h2>
+      {[...approved].reverse().map((a) => (
+        <article key={a.id} className="rounded-[var(--radius-card)] bg-surface p-4">
+          {a.bullets.map((b, i) => (
+            <p key={i}>{b}</p>
+          ))}
+          <p className="mt-1 text-xs text-fg-muted">{a.percent.value === null ? "Approved" : `${a.percent.display} agree`}</p>
+        </article>
+      ))}
+    </section>
   );
 }
 
@@ -236,7 +270,13 @@ export function GateBoard({
       <div className="mt-auto flex flex-wrap items-center justify-between gap-4">
         <JoinedCounter joined={view.joined} large />
         <p className={`text-fg-muted ${STAGE_TEXT}`} data-testid="gate-status">
-          {g.ended ? "Session ended." : g.limitReached ? "The screen is full for this session. Start a new session for more." : ""}
+          {g.ended
+            ? "Session ended."
+            : g.limitReached
+              ? "The screen is full for this session. Start a new session for more."
+              : g.voting
+                ? "The class is voting on questions now."
+                : ""}
         </p>
       </div>
       {(offline || error) && (

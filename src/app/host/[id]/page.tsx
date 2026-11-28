@@ -5,7 +5,7 @@
  * the only page that can show the host key (behind a click), as a backup link.
  */
 import { use, useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Eye, Trash2, TriangleAlert } from "lucide-react";
+import { Copy, Download, Eye, Trash2, TriangleAlert } from "lucide-react";
 import { HomeLink, JoinedCounter, PrimaryButton, SecondaryButton, ThemeRoot } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { usePoll } from "@/lib/client/hooks";
@@ -90,6 +90,16 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
             </section>
 
             <section className="space-y-3 rounded-[var(--radius-card)] bg-surface p-5 elevated">
+              <h2 className="font-heading text-lg font-semibold">Approved questions</h2>
+              <p className="text-sm text-fg-muted">
+                Keep a copy to answer them later. Close &amp; delete removes them from HushRound; so does the automatic deletion after 24 hours.
+              </p>
+              <SecondaryButton onClick={() => downloadQuestions(view)} disabled={view.gate.approved.length === 0} data-testid="download-questions">
+                <Download aria-hidden className="size-4" /> Download ({view.gate.approved.length})
+              </SecondaryButton>
+            </section>
+
+            <section className="space-y-3 rounded-[var(--radius-card)] bg-surface p-5 elevated">
               <h2 className="font-heading text-lg font-semibold">Host-key backup link</h2>
               <p className="text-sm text-fg-muted">Open it on another device to control this session from there.</p>
               {showLink ? (
@@ -125,4 +135,23 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
       </main>
     </ThemeRoot>
   );
+}
+
+/** A plain-text file of the approved questions, built in the browser: no request is made. */
+function downloadQuestions(view: HostView) {
+  const lines = [`HushRound: questions approved by the class (${new Date().toLocaleString("en-GB")})`, ""];
+  view.gate.approved.forEach((a, i) => {
+    const time = new Date(a.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    lines.push(`${i + 1}. [${time}${a.percent.value === null ? "" : `, ${a.percent.display} agree`}]`);
+    for (const b of a.bullets) lines.push(`   ${b}`);
+    lines.push("");
+  });
+  const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "hushround-questions.txt";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

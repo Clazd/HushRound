@@ -39,7 +39,7 @@ test("SP15 Class Gate: ask, insult rejected, batch release, vote, only approved 
     const p = phones[i].page;
     await p.getByRole("textbox").fill(asked[i]);
     await p.getByTestId("gate-check-privacy").click();
-    await expect(p.getByTestId("gate-check")).toContainText("This is what the class will see");
+    await expect(p.getByTestId("gate-check")).toContainText("What the class will see");
     await p.getByTestId("gate-send").click();
     await expect(p.getByTestId("gate-waiting")).toBeVisible();
   }

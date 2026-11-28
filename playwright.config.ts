@@ -35,6 +35,7 @@ export default defineConfig({
         // Shorter windows so the tests do not wait a full minute (server-side only).
         HUSHROUND_LIVE_INTERVAL_SEC: "8",
         HUSHROUND_GATE_VOTE_SEC: "14",
+        HUSHROUND_GATE_MAX_WAIT_SEC: "30",
         NEXT_TELEMETRY_DISABLED: "1",
       },
     },

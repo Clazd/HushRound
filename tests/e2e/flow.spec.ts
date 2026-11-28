@@ -38,6 +38,16 @@ test("end to end: create, scan, end the session, close & delete", async ({ brows
     students.push({ ctx, page: p });
   }
 
+  // ---- One lone question: it waits for others, then goes out on its own (threshold-or-timeout mix).
+  await students[0].page.getByRole("textbox").fill("Can you explain the last example again");
+  await students[0].page.getByTestId("gate-check-privacy").click();
+  await students[0].page.getByTestId("gate-send").click();
+  await expect(students[0].page.getByTestId("gate-waiting")).toBeVisible();
+  await expect(students[1].page.getByTestId("class-question")).toHaveCount(0);
+  for (const s of students) await expect(s.page.getByTestId("class-question")).toHaveCount(1, { timeout: 45_000 });
+  await expect(page.getByTestId("gate-status")).toHaveText("The class is voting on questions now.", { timeout: 10_000 });
+  await expect(page.getByTestId("gate-board")).not.toContainText("last example");
+
   // ---- End the session: phones say so, the projector keeps only what was approved (nothing here).
   await page.getByTestId("end-early").click();
   await expect(page.getByTestId("gate-status")).toHaveText("Session ended.");

@@ -45,14 +45,18 @@ export const CONFIG = {
   live: { minTaps: 3, minIntervalSec: intEnv("HUSHROUND_LIVE_INTERVAL_SEC", 60) },
   /** F21 Class Gate (docs/features/class-gate.md). */
   gate: {
-    /** Share of VOTERS that must agree (owner's decision 1 and 4). */
+    /** Share of VOTERS that must agree by default (owner's decision 1 and 4). */
     questionTau: 0.5,
+    /** What the host can choose: about half, or about a third (so a confused minority is heard). */
+    agreeShares: [0.5, 0.3] as const,
+    /** Threshold-or-timeout mix: fewer than 3 questions still go out once the pool has waited this long. */
+    maxWaitSec: intEnv("HUSHROUND_GATE_MAX_WAIT_SEC", 120),
     /** Owner's decision 5 (option A): at most 5 approved questions per session, shown with "~N% agree". */
     maxApprovals: 5,
     /** Owner's decision 6: below this (noisy) joined count, decisions use gateDecisionSmall. */
     smallClassBelow: 60,
     /** How long a released question can be voted on. */
-    voteWindowSec: intEnv("HUSHROUND_GATE_VOTE_SEC", 180),
+    voteWindowSec: intEnv("HUSHROUND_GATE_VOTE_SEC", 90),
     /** Questions a device may add per release window, and limits on what is waiting / open. */
     asksPerWindow: 2,
     maxPooled: 60,

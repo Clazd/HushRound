@@ -37,6 +37,7 @@ export interface SettingsInput {
   privacyLevel?: unknown;
   k?: unknown;
   expectedClassSize?: unknown;
+  agreeShare?: unknown;
 }
 
 const clampInt = (v: unknown, lo: number, hi: number, fallback: number) => {
@@ -50,6 +51,7 @@ export function normaliseSettings(input: SettingsInput): SessionSettings {
     privacyLevel: input.privacyLevel === "high" ? "high" : "standard",
     k: clampInt(input.k, CONFIG.minK, CONFIG.maxK, CONFIG.defaultK),
     expectedClassSize: Number.isFinite(sizeRaw) && sizeRaw > 0 ? Math.min(2000, Math.round(sizeRaw)) : null,
+    agreeShare: (CONFIG.gate.agreeShares as readonly unknown[]).includes(input.agreeShare) ? (input.agreeShare as number) : CONFIG.gate.questionTau,
   };
 }
 

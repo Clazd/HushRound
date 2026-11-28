@@ -13,9 +13,9 @@
 |---|---|---|
 | **Ask** | A student scans the rotating QR code and types a question. No account; the phone gets a random per-session token. | Unlinkability: no identity, only a token hash is stored (02) |
 | **Reworded** | The privacy check rewrites the question in neutral standard English, removes names and IDs, and flags personal details with a "Use generic version" option. Insults are rejected before any AI call. | Text anonymization against writing style, quasi-identifier flags (08) |
-| **Mixed** | Approved questions wait in a pool and reach the class in batches of at least 3, at most once a minute, with a random part kept back. | Threshold pool mix (13) |
-| **Voted** | Every phone sees the same list and votes Agree / Disagree / Skip, one vote per device. Votes are stored apart from the questions. | Unobservability, unlinkability (02, 13) |
-| **Approved** | When a question's 3-minute window ends, one noisy test decides whether at least half of its voters agree (and at least k voted). Only approved questions reach the professor, with "~N% agree". The rest are deleted unseen. | k-threshold (08), Sparse Vector Technique and Laplace noise through one release pipeline (10, 11) |
+| **Mixed** | Approved questions wait in a pool and reach the class in batches of at least 3, at most once a minute, with a random part kept back. If fewer than 3 are waiting, they still go out once the pool has waited 2 minutes, so a lone question in a quiet class is never stuck (the phone says so before sending). | Threshold-or-timeout pool mix (13) |
+| **Voted** | Every phone sees the same list and votes Agree / Disagree / Skip for 90 seconds, one vote per device. Votes are stored apart from the questions. | Unobservability, unlinkability (02, 13) |
+| **Approved** | When a question's window ends, one noisy test decides whether enough of its voters agree (about half by default, or about a third if the professor chose that) and at least k voted. Only approved questions reach the professor's screen (and an "On the big screen" list on every phone), with "~N% agree". The rest are deleted unseen. | k-threshold (08), Sparse Vector Technique and Laplace noise through one release pipeline (10, 11) |
 
 ## Run it
 
@@ -37,7 +37,7 @@ npm run dev                  # http://localhost:3000
 ```bash
 npm test                       # Vitest: logic, API route handlers, contrast, Redis store (if redis-server is installed)
 npm run build && npm run e2e   # Playwright: full flows against the production build
-npm run eval                   # §13 evaluation → eval/results/ (approval accuracy, mixing, authorship)
+npm run eval                   # §13 evaluation → eval/results/ (approval accuracy, mixing incl. quiet classes, authorship)
 ```
 
 ## Where things are
@@ -82,7 +82,7 @@ They are in the git history if they are ever needed again: After class and Prese
 | "~N% agree" per approved question | 0.3 |
 | **Cap** | **5.0** |
 
-High privacy halves every value, including the cap. In practice up to 5 questions (about 3 in classes under 60) reach the screen per session. After that, students can still ask and vote, and the professor can start a new session.
+High privacy halves every value, including the cap. In practice up to 5 questions (about 3 in classes under 60) reach the screen per session. After that the session stops taking questions (votes could no longer change anything), and the professor can start a new session.
 
 ## Design decisions worth knowing
 
@@ -97,8 +97,11 @@ High privacy halves every value, including the cap. In practice up to 5 question
 
 ### Questions
 
-- **The professor's screen only ever receives approved questions.** Its API response has no field for open questions.
-- **Questions reach the class in batches of at least 3**, at most once a minute, with a random part kept back.
+- **The professor's screen only ever receives approved questions.** Its API response has no field for open questions, only a yes/no "the class is voting now" (every phone already shows that list).
+- **Questions reach the class in batches of at least 3**, at most once a minute, with a random part kept back; **or alone after a 2-minute wait** if the class is quiet. Only one time is kept for this (when the pool started waiting), never a time per question.
+- **The threshold is the professor's choice at setup:** about half the voters (default), or about a third so a confused minority is heard.
+- **When the screen is full** (5 approvals, or the budget is used up) the session stops taking questions and deletes what was waiting, instead of letting students vote on questions that can no longer be approved.
+- **The host menu can download the approved questions** as a text file, built in the browser; Close & delete warns that it removes them.
 - **The percentage counts only students who voted**; Skip doesn't count.
 - **One decision per question**, at the end of its 3-minute window, with a Sparse Vector test that is paid when it starts, so repeated checking can't wear the protection down.
 - **Insults are rejected before any AI call** and again after the rewrite; only the author's phone is told, nothing is stored.
@@ -111,6 +114,7 @@ High privacy halves every value, including the cap. In practice up to 5 question
 ## Limits (stated honestly)
 
 - **Small classes are noisy.** With about 20 voters, roughly one decision in ten goes the wrong way even for questions far from the threshold, and "~N% agree" is only accurate to about ±25 points (see `eval/results/gate-approval.md`).
+- **Quiet classes get less mixing.** When few students ask, a question can go out on its own after the 2-minute wait (about 1 run in 5 in a quiet class of 20, see `eval/results/mix-entropy.md`). The rewording still hides the writing style, but a classmate who saw the student typing could guess.
 - **The insult filter is a word list** and misses creative abuse.
 - **The AI sees the text** before it is rewritten; the student screen says so.
 - **The authorship result in `eval/results/authorship.md` uses synthetic writers** until real, consented samples are put in `eval/data/authorship.jsonl` (git-ignored).

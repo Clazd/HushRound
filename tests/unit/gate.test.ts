@@ -50,6 +50,38 @@ describe("SP15 Class Gate: the mix (questions never shown alone or at once)", ()
     expect(d.gate!.open).toHaveLength(3); // released together
   });
 
+  it("threshold-or-timeout: a lone question goes out once the pool has waited the maximum, not before", async () => {
+    const { doc, tokens, t0 } = await gateSession(10);
+    await ask(store, doc, tokens[0], q("Q-alone"), t0);
+    let d = await load(doc.id, t0 + WIN + 1);
+    expect(d.gate.open).toHaveLength(0); // one window later: still waiting for others
+    d = await load(doc.id, t0 + CONFIG.gate.maxWaitSec * 1000 - 1);
+    expect(d.gate.open).toHaveLength(0);
+    d = await load(doc.id, t0 + CONFIG.gate.maxWaitSec * 1000);
+    expect(d.gate.open.map((o) => o.bullets[0])).toEqual(["Q-alone"]);
+    expect(d.gate.pooled).toBe(0);
+    expect(d.gate.pooledSince).toBeNull();
+  });
+
+  it("questions kept back by a release start a new wait, so none waits forever", async () => {
+    let checked = false;
+    for (let r = 0; r < 40 && !checked; r++) {
+      store = new MemoryStore();
+      setStore(store);
+      const { doc, tokens, t0 } = await gateSession(10);
+      for (let i = 0; i < 4; i++) await ask(store, doc, tokens[i], q(`Q${i}`), t0);
+      let d = await load(doc.id, t0 + WIN + 1);
+      if (d.gate.pooled === 0) continue; // all 4 went out this time; try again
+      checked = true;
+      expect(d.gate.pooled).toBe(1);
+      expect(d.gate.pooledSince).toBe(t0 + WIN + 1);
+      d = await load(doc.id, t0 + WIN + 1 + CONFIG.gate.maxWaitSec * 1000);
+      expect(d.gate.pooled).toBe(0);
+      expect(d.gate.open).toHaveLength(1); // the kept question, on its own after the wait
+    }
+    expect(checked).toBe(true);
+  });
+
   it("random retention: with 6 waiting, the batch size varies and is never below 3", async () => {
     const sizes = new Set<number>();
     for (let r = 0; r < 40; r++) {
@@ -162,6 +194,7 @@ describe("SP15 Class Gate: approval (Sparse Vector Technique)", () => {
       let d = await load(doc.id, Date.now());
       let t = Date.now();
       for (let round = 0; round < 8; round++) {
+        if (d.gate.limitReached) break;
         for (let i = 0; i < 3; i++) await ask(store, d, tokens[(round * 3 + i) % devices], q(`Round ${round} question ${i}`));
         t += WIN + 1;
         d = await load(doc.id, t);
@@ -219,7 +252,8 @@ describe("SP15 Class Gate: what each side sees and keeps", () => {
     expect(JSON.stringify(views[0])).toMatch(/UNAPPROVED/i);
     const host = await (await hostGET(req(`/api/sessions/${id}/host`, { headers: auth }), ctx(id))).json();
     expect(JSON.stringify(host)).not.toMatch(/UNAPPROVED/i);
-    expect(Object.keys(host.gate).sort()).toEqual(["approved", "ended", "limitReached", "maxApprovals", "smallClass"]);
+    expect(Object.keys(host.gate).sort()).toEqual(["agreeShare", "approved", "ended", "limitReached", "maxApprovals", "smallClass", "voting"]);
+    expect(host.gate.voting).toBe(true); // the class is voting (every phone shows that list anyway)
 
     // Votes: every request has the same size, whatever the choice or the item.
     const sizes = new Set<number>();
@@ -236,6 +270,36 @@ describe("SP15 Class Gate: what each side sees and keeps", () => {
     d = await load(doc.id, t0 + WIN + 1 + CONFIG.gate.voteWindowSec * 1000 + 1);
     expect(store.dumpAll()).not.toMatch(/GONE/);
     expect((await store.keys(`s:${doc.id}:gate:votes:`)).length).toBe(0);
+  });
+});
+
+describe("Class Gate: after the screen is full, and the host's threshold", () => {
+  it("once the limit is reached, nothing new is asked, released or voted on", async () => {
+    const { doc, tokens, t0 } = await gateSession(10);
+    for (let i = 0; i < 4; i++) await ask(store, doc, tokens[i], q(`Q${i}`), t0);
+    let d = await load(doc.id, t0 + WIN + 1);
+    // Simulate a full screen.
+    const raw = JSON.parse((await store.get(`s:${doc.id}`))!) as SessionDoc;
+    raw.gate.limitReached = true;
+    await store.set(`s:${doc.id}`, JSON.stringify(raw), Math.floor(raw.expiresAt / 1000));
+    d = await load(doc.id, t0 + 2 * WIN + 2);
+    expect(d.gate.open).toEqual([]);
+    expect(d.gate.pooled).toBe(0);
+    expect(await store.keys(`s:${doc.id}:gate:votes:`)).toEqual([]);
+    await expect(ask(store, d, tokens[5], q("Too late"), t0 + 2 * WIN + 3)).rejects.toThrow(/full/);
+  });
+
+  it("the host's 'about a third' setting is the τ of every released question", async () => {
+    const { doc } = await createSession({ k: 3, agreeShare: 0.3 }, Date.now(), store);
+    expect(doc.settings.agreeShare).toBe(0.3);
+    const t0 = doc.createdAt;
+    const tokens: string[] = [];
+    for (let i = 0; i < 3; i++) tokens.push(tokenHash(await joinSession(doc, t0, store)));
+    for (let i = 0; i < 3; i++) await ask(store, doc, tokens[i], q(`Q${i}`), t0);
+    const d = await load(doc.id, t0 + WIN + 1);
+    expect(d.gate.open.map((o) => o.tau)).toEqual([0.3, 0.3, 0.3]);
+    // Anything else falls back to half.
+    expect((await createSession({ agreeShare: 0.01 }, Date.now(), store)).doc.settings.agreeShare).toBe(0.5);
   });
 });
 

@@ -62,7 +62,8 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
   }
 
   async function closeAndDelete() {
-    if (!window.confirm("Close this session and delete everything now? This can't be undone.")) return;
+    const keep = view && view.gate.approved.length > 0 ? " To keep the approved questions, download them from the host menu first." : "";
+    if (!window.confirm(`Close this session and delete everything now? This can't be undone.${keep}`)) return;
     const res = await api(`/api/sessions/${id}`, { method: "DELETE", headers: authHeaders() });
     if (res.ok) {
       hostKeyStore.clear(id);

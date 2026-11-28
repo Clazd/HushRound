@@ -199,8 +199,8 @@ export function PrivacyCheckCard({ original, bullets }: { original: string; bull
         <h3 className="mb-1 text-sm font-semibold text-fg-muted">Your words</h3>
         <p className="whitespace-pre-wrap text-fg-muted">{original}</p>
       </section>
-      <section className="rounded-[var(--radius-card)] border-2 border-accent bg-raised p-4" aria-label="What your professor sees">
-        <h3 className="mb-2 text-sm font-semibold text-accent-text">What your professor sees</h3>
+      <section className="rounded-[var(--radius-card)] border-2 border-accent bg-raised p-4" aria-label="What the class will see">
+        <h3 className="mb-2 text-sm font-semibold text-accent-text">What the class will see</h3>
         <ul className="space-y-2" data-testid="preview-bullets">
           {bullets.map((b, i) => (
             <li key={i} className="flex gap-2 text-lg">
