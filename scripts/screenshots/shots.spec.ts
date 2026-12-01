@@ -2,7 +2,9 @@
  * Real screenshots of one live round, for the slides and the PDF's supporting
  * material. Not part of the test suite. Run:
  *   npm run build && npx playwright test --config scripts/screenshots/playwright.config.ts
- * Images land in docs/screenshots/.
+ * Images land in docs/screenshots/. To take them from the live site (with
+ * its AI rewording) instead of a local build:
+ *   npx playwright test --config scripts/screenshots/live.config.ts
  */
 import { type BrowserContext, devices, expect, type Page, test } from "@playwright/test";
 import { scanQr } from "../../tests/e2e/util";
@@ -16,12 +18,12 @@ test("one live round, captured", async ({ browser, page }) => {
   await page.getByTestId("start").click();
   await expect(page.getByTestId("gate-board")).toBeVisible();
 
-  const joinUrl = await scanQr(page);
   const phones: { ctx: BrowserContext; page: Page }[] = [];
   for (let i = 0; i < 10; i++) {
     const ctx = await browser.newContext({ ...devices["Pixel 7"] });
     const p = await ctx.newPage();
-    await p.goto(joinUrl);
+    // Scan again for each phone: the join code changes every 30 s.
+    await p.goto(await scanQr(page));
     await expect(p.getByTestId("gate")).toBeVisible();
     phones.push({ ctx, page: p });
   }
@@ -35,8 +37,9 @@ test("one live round, captured", async ({ browser, page }) => {
   await expect(ali.getByTestId("gate-check")).toContainText("What the class will see");
   await ali.screenshot({ path: `${OUT}/3-phone-privacy-check.png`, fullPage: true });
   // As in the demo: one tap replaces the part that could point to him.
+  // (With an AI provider the wording varies, so match loosely.)
   await ali.getByRole("button", { name: "Use generic version" }).click();
-  await expect(ali.getByTestId("gate-check")).toContainText("For personal reasons");
+  await expect(ali.getByTestId("gate-check")).toContainText(/replaced with a generic version/i);
   await ali.screenshot({ path: `${OUT}/3b-phone-generic.png`, fullPage: true });
   await ali.getByTestId("gate-send").click();
   await expect(ali.getByTestId("gate-waiting")).toBeVisible();
@@ -60,7 +63,12 @@ test("one live round, captured", async ({ browser, page }) => {
   // The whole class agrees with every question in the vote.
   for (const ph of phones) {
     const items = ph.page.getByTestId("class-question");
-    for (let i = 0; i < (await items.count()); i++) await items.nth(i).getByTestId("vote-a").click();
+    for (let i = 0; i < (await items.count()); i++) {
+      // Wait for the server to take the vote (the button shows it at once; on the live site the request takes a moment).
+      const saved = ph.page.waitForResponse((r) => r.url().endsWith("/gate") && (r.request().postData() ?? "").includes('"vote"'));
+      await items.nth(i).getByTestId("vote-a").click();
+      expect((await saved).ok()).toBe(true);
+    }
   }
   await page.getByTestId("end-vote").click();
   await expect(page.getByTestId("gate-status")).toHaveText("Round 1 results");
