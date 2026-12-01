@@ -1,0 +1,38 @@
+{
+  "join": {
+    "seconds": 4.4,
+    "hash": "18c6259a3d3ab7ce"
+  },
+  "ask": {
+    "seconds": 5.04,
+    "hash": "1a4c7953ebf8becd"
+  },
+  "reword": {
+    "seconds": 8.16,
+    "hash": "9237ce5ab0670e41"
+  },
+  "mix": {
+    "seconds": 12.8,
+    "hash": "c873e4a45515f34e"
+  },
+  "vote": {
+    "seconds": 8,
+    "hash": "afcb251b1d4eaa8a"
+  },
+  "decide": {
+    "seconds": 11.6,
+    "hash": "37d614b94118d1d5"
+  },
+  "screen": {
+    "seconds": 7.44,
+    "hash": "484470764dd90ee6"
+  },
+  "round2": {
+    "seconds": 10.96,
+    "hash": "5ccd5b8c69db096f"
+  },
+  "end": {
+    "seconds": 3.52,
+    "hash": "3816a28abcb17e64"
+  }
+}

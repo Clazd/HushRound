@@ -2,10 +2,11 @@
 
 /**
  * The demo in the page: the Remotion Player plus chapter buttons that jump to
- * a chapter and light up as it plays. Silent, never autoplays.
+ * a chapter and light up as it plays. Never autoplays. It has a voice-over,
+ * but starts muted: the viewer turns it on with the speaker button.
  */
 import { Player, type PlayerRef } from "@remotion/player";
-import { Play } from "lucide-react";
+import { Play, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/Logo";
 import { HowItWorks } from "./HowItWorks";
@@ -80,9 +81,8 @@ export default function DemoPlayer({ course = false, buttons = "chapters", onFra
           clickToPlay
           doubleClickToFullscreen
           allowFullscreen
-          showVolumeControls={false}
-          // Silent demo: no warm-up audio tags (they would load a data: URL the CSP blocks).
-          numberOfSharedAudioTags={0}
+          showVolumeControls
+          initiallyMuted
           acknowledgeRemotionLicense
           renderPoster={({ isBuffering }) =>
             frame === 0 && !isBuffering ? (
@@ -95,8 +95,8 @@ export default function DemoPlayer({ course = false, buttons = "chapters", onFra
                 <p className="font-heading text-xl font-extrabold sm:text-5xl">How HamsRound works</p>
                 <span className="inline-flex items-center gap-2 rounded-[var(--radius-button)] bg-accent px-3 py-2 font-heading text-sm font-bold text-on-accent sm:px-6 sm:py-3 sm:text-lg">
                   <Play aria-hidden className="size-4 sm:size-5" /> Play the demo
-                  <span className="hidden font-normal sm:inline">
-                    ({Math.floor(DURATION / FPS / 60)}:{String(Math.round(DURATION / FPS) % 60).padStart(2, "0")}, no sound)
+                  <span className="hidden items-center gap-1 font-normal sm:inline-flex">
+                    ({Math.floor(DURATION / FPS / 60)}:{String(Math.round(DURATION / FPS) % 60).padStart(2, "0")}, <VolumeX aria-hidden className="size-4" /> sound off)
                   </span>
                 </span>
               </div>

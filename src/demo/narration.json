@@ -1,0 +1,14 @@
+{
+  "note": "Voice-over for the home page demo (muted by default). Each line must fit inside its chapter (see timeline.ts). Make the audio with: npm run narrate:home",
+  "chapters": [
+    { "id": "join", "text": "A student scans the code on the projector. No account, no name." },
+    { "id": "ask", "text": "Ali types his question the way he talks. Nothing shows on the projector." },
+    { "id": "reword", "text": "It's rewritten, so his writing style can't give him away. A detail that could point to him? One tap makes it generic." },
+    { "id": "mix", "text": "Questions wait in a pool, unseen. When the professor starts the vote, at least three leave together, shuffled. Nobody can tell which is Ali's. One stays behind for the next vote." },
+    { "id": "vote", "text": "The class votes: agree, disagree or skip. Every phone sees the same list, and no live counts." },
+    { "id": "decide", "text": "When the vote ends, the server adds random noise to the share who agreed, and to the line too. Above the line: approved. Below it, the question and its votes are deleted." },
+    { "id": "screen", "text": "Only approved questions reach the big screen. Not who asked, not who voted. Not even the professor knows." },
+    { "id": "round2", "text": "Round two runs the same steps. The kept question joins the new ones, the class votes, and one more is approved. As many rounds as the class needs." },
+    { "id": "end", "text": "HamsRound. Ask it straight. Stay unseen." }
+  ]
+}

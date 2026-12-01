@@ -1,8 +1,12 @@
 /**
- * The in-site "How it works" demo: one silent Remotion composition, played in
- * the page with @remotion/player. Chapters follow one question from a
- * student's phone to the professor's projector.
+ * The in-site "How it works" demo: one Remotion composition, played in the
+ * page with @remotion/player. Chapters follow one question from a student's
+ * phone to the professor's projector. It has a short voice-over per chapter
+ * (narration.json, made with `npm run narrate:home`), muted until the viewer
+ * turns the sound on; the pictures alone tell the whole story.
  */
+import audio from "./audio.json";
+
 export const FPS = 30;
 export const WIDTH = 1600;
 export const HEIGHT = 900;
@@ -42,6 +46,15 @@ export const TIMELINE = (() => {
 })();
 
 export const DURATION = TIMELINE.reduce((n, c) => n + c.frames, 0);
+
+/** The voice starts this many frames into its chapter. */
+export const VOICE_LEAD = 9;
+
+/** Frames of voice for a chapter (0 when it has none). Each fits inside its chapter (tests/unit/demo-voice.test.ts). */
+export function voiceFrames(id: string) {
+  const a = (audio as Record<string, { seconds: number } | undefined>)[id];
+  return a ? Math.ceil(a.seconds * FPS) : 0;
+}
 
 export function chapterAt(frame: number) {
   return TIMELINE.findLast((c) => frame >= c.from) ?? TIMELINE[0];

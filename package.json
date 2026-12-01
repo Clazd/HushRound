@@ -14,6 +14,7 @@
     "e2e": "playwright test --trace off",
     "eval": "vite-node eval/run.ts",
     "narrate": "node scripts/narrate.mjs",
+    "narrate:home": "node scripts/narrate.mjs --set=home",
     "video:team": "node scripts/render-team-video.mjs"
   },
   "dependencies": {

@@ -1,13 +1,14 @@
 /**
- * Voice-over for the long team demo (/how/team), made once on your computer.
+ * Voice-overs for the demos, made once on your computer.
  *
- *   npm run narrate            # only chapters whose text changed
- *   npm run narrate -- --all   # every chapter again
+ *   npm run narrate             # the long team demo (/how/team)
+ *   npm run narrate:home        # the home page demo (muted by default there)
+ *   add -- --all                # every chapter again, not only changed ones
  *
  * Reads ELEVENLABS_API_KEY (and optional ELEVENLABS_VOICE_ID) from .env.local,
- * sends each chapter's narration text (src/demo/team/narration.json) to
- * ElevenLabs, saves public/audio/team/<id>.mp3 and writes the lengths to
- * src/demo/team/audio.json. Only the narration text is sent: no student data.
+ * sends each chapter's narration text (narration.json) to ElevenLabs, saves
+ * public/audio/<set>/<id>.mp3 and writes the lengths to audio.json next to the
+ * narration. Only the narration text is sent: no student data.
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -25,11 +26,21 @@ if (!KEY) {
 const VOICE = process.env.ELEVENLABS_VOICE_ID || "nPczCjzI2devNBz1zQrb";
 const MODEL = "eleven_v3";
 const ALL = process.argv.includes("--all");
+const SETS = {
+  team: { dir: "src/demo/team", out: "public/audio/team" },
+  home: { dir: "src/demo", out: "public/audio/home" },
+};
+const setName = process.argv.find((a) => a.startsWith("--set="))?.slice(6) ?? "team";
+const set = SETS[setName];
+if (!set) {
+  console.error(`Unknown --set=${setName}. Use one of: ${Object.keys(SETS).join(", ")}`);
+  process.exit(1);
+}
 
-const { chapters } = JSON.parse(readFileSync(join(ROOT, "src/demo/team/narration.json"), "utf8"));
-const outDir = join(ROOT, "public/audio/team");
+const { chapters } = JSON.parse(readFileSync(join(ROOT, set.dir, "narration.json"), "utf8"));
+const outDir = join(ROOT, set.out);
 mkdirSync(outDir, { recursive: true });
-const metaPath = join(ROOT, "src/demo/team/audio.json");
+const metaPath = join(ROOT, set.dir, "audio.json");
 const meta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, "utf8")) : {};
 
 function seconds(file) {
@@ -60,4 +71,4 @@ for (const c of chapters) {
   writeFileSync(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
 }
 writeFileSync(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
-console.log("Done. Lengths are in src/demo/team/audio.json.");
+console.log(`Done. Lengths are in ${set.dir}/audio.json.`);

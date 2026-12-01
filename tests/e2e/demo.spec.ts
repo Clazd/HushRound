@@ -59,3 +59,34 @@ test("Team walkthrough: chapters jump, the voice-over loads from our origin, sub
   expect(thirdParty(urls, baseURL!)).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("Home demo voice: muted by default, the speaker button turns it on", async ({ page, context, baseURL }) => {
+  const urls: string[] = [];
+  recordRequests(context, urls);
+  const errors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  // Every voice tag that is actually playing one of our mp3 files.
+  const voices = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("audio")]
+        .filter((a) => a.currentSrc.includes("/audio/home/") && !a.paused)
+        .map((a) => ({ src: a.currentSrc.split("/").pop(), muted: a.muted || a.volume === 0 })),
+    );
+
+  await page.goto("/how");
+  await expect(page.getByTestId("demo")).toContainText("sound off");
+  await page.getByTestId("chapter-mix").click();
+  await expect(page.getByRole("button", { name: "Unmute sound" })).toBeAttached();
+  await page.waitForTimeout(1500);
+  for (const v of await voices()) expect(v.muted).toBe(true); // playing, but silent
+
+  await page.getByRole("button", { name: "Unmute sound" }).click({ force: true });
+  await expect(page.getByRole("button", { name: "Mute sound" })).toBeAttached();
+  await expect.poll(() => urls.some((u) => u.includes("/audio/home/"))).toBe(true);
+  await expect.poll(async () => (await voices()).some((v) => !v.muted), { timeout: 15_000 }).toBe(true);
+
+  expect(thirdParty(urls, baseURL!)).toEqual([]);
+  expect(errors).toEqual([]);
+});
