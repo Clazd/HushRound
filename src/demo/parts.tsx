@@ -3,16 +3,20 @@
  * components. Every size is in composition pixels (1600 × 900): the Player
  * scales the whole frame, so viewport units (vmin) are never used here.
  *
- * The frame has two layers: the "world" (Sara's phone, the projector, the
+ * The frame has two layers: the "world" (Ali's phone, the projector, the
  * server), moved by a camera that zooms in on what matters, and a fixed
  * headline on the right that says it in a few words.
  */
-import { Check, EyeOff, Megaphone, MessageCircleQuestion, Monitor, ThumbsDown, ThumbsUp, Users, X } from "lucide-react";
+import { Check, EyeOff, Megaphone, MessageCircleQuestion, Monitor, Sparkles, ThumbsDown, ThumbsUp, Users, X } from "lucide-react";
+import { BOARD_TEXT } from "@/lib/copy";
 import { type CSSProperties, Fragment, type ReactNode, useMemo } from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { LogoMark } from "@/components/Logo";
 import { qrSvgWithLogo } from "@/lib/qr";
-import { JOIN_CODE } from "./timeline";
+import { CHAPTERS, JOIN_CODE } from "./timeline";
+
+/** Chapters with a number (all but the ending). */
+const STORY_CHAPTERS = CHAPTERS.filter((c) => c.step !== null).length;
 
 export const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 export const easeOut = (t: number) => 1 - (1 - t) ** 3;
@@ -39,7 +43,7 @@ export function appear(p: number, rise = 24): CSSProperties {
 
 // ---------------------------------------------------------------- layout (world)
 
-/** Sara's phone: the big thing on the left. 390 × 784 screen inside a 12 px bezel. */
+/** Ali's phone: the big thing on the left. 390 × 784 screen inside a 12 px bezel. */
 export const PHONE = { x: 150, y: 40, w: 414, h: 808 };
 /** The projector, drawn at 960 × 540 and shrunk to fit here. */
 export const PROJ = { x: 700, y: 360, w: 760, h: 428 };
@@ -129,7 +133,10 @@ export function Headline({ n, name, beats, course }: { n: number; name: string; 
     <div className="absolute" style={{ left: 690, top: 60, width: 860 }}>
       <p className="font-heading text-xl font-bold tracking-wide text-accent" style={{ opacity: kicker }}>
         <span className="tabular">{String(n).padStart(2, "0")}</span>
-        <span className="text-fg-muted"> / 07 · {name}</span>
+        <span className="text-fg-muted">
+          {" "}
+          / {String(STORY_CHAPTERS).padStart(2, "0")} · {name}
+        </span>
       </p>
       <h2 data-testid="headline" className="mt-2 font-heading text-[64px] font-extrabold leading-[1.05] text-fg">
         {words.map((w, i) => {
@@ -205,7 +212,7 @@ export function PhoneShell({
   );
 }
 
-/** Sara's phone, with her name under it. `lift` slides it up from below. */
+/** Ali's phone, with his name under it. `lift` slides it up from below. */
 export function Phone({ children, joined, lift = 0 }: { children: ReactNode; joined?: boolean; lift?: number }) {
   return (
     <>
@@ -216,7 +223,7 @@ export function Phone({ children, joined, lift = 0 }: { children: ReactNode; joi
         className="absolute text-center font-heading text-lg font-bold text-fg-muted"
         style={{ left: PHONE.x, top: PHONE.y + PHONE.h + 12 + lift, width: PHONE.w }}
       >
-        Sara&apos;s phone
+        Ali&apos;s phone
       </p>
     </>
   );
@@ -328,33 +335,34 @@ const PROJ_STEPS = [
   { key: "results", label: "On screen", icon: Megaphone },
 ] as const;
 
-const NOW_TEXT: Record<ProjStage, { title: string; sub: string }> = {
-  ask: { title: "Students are asking", sub: "Questions wait unseen until the vote." },
-  vote: { title: "The class is voting", sub: "Same questions on every phone. No counts." },
-  results: { title: "Round 1 results", sub: "Only approved questions reach the screen." },
-};
+/** The same words as the real projector (src/lib/copy.ts). */
+const NOW_TEXT = (stage: ProjStage, round: number, approved: number) =>
+  stage === "ask"
+    ? BOARD_TEXT.ask
+    : stage === "vote"
+      ? BOARD_TEXT.vote
+      : { title: BOARD_TEXT.resultsTitle(round), sub: BOARD_TEXT.resultsSub(approved, false) };
 
 export interface ProjItem {
   bullets: readonly string[];
   style?: CSSProperties;
-  /** Ring and "New" badge: approved in the round that just ended. */
-  fresh?: boolean;
 }
 
 /**
  * The professor's projector as the app draws it (Day theme): the QR code on the
  * left; on the right the round's stage (Ask → Vote → On screen), a card that
- * says what is happening now, and the three places for approved questions.
+ * says what is happening now, and the last vote's approved questions (they
+ * leave the screen when the next vote starts).
  */
 export function Projector({
   joinUrl,
   joined,
   stage = "ask",
   round = 1,
-  title,
-  sub,
+  icon,
   action,
   items = [],
+  listRound,
   stepT = 1,
   style,
 }: {
@@ -362,18 +370,23 @@ export function Projector({
   joined: string;
   stage?: ProjStage;
   round?: number;
-  title?: string;
-  sub?: string;
-  /** The card's button (Start vote, Next round) or the countdown ring. */
+  /** In place of the stage's icon (the vote's countdown ring). */
+  icon?: ReactNode;
+  /** The card's button (Start vote, End vote now, Next round). */
   action?: ReactNode;
+  /** The last vote's approved questions: the only ones on the screen. */
   items?: ProjItem[];
+  /** Which round `items` were approved in (default: the round just before this one, or this one on its results). */
+  listRound?: number;
   /** 0 → 1: how far the stage bar has moved on to `stage`. */
   stepT?: number;
   style?: CSSProperties;
 }) {
   const at = PROJ_STEPS.findIndex((s) => s.key === stage);
-  const text = NOW_TEXT[stage];
-  const NowIcon = PROJ_STEPS[at].icon;
+  const text = NOW_TEXT(stage, round, items.length);
+  const shownRound = listRound ?? (stage === "results" ? round : round - 1);
+  const results = stage === "results";
+  const NowIcon = results ? Sparkles : MessageCircleQuestion;
   return (
     <div className="absolute" style={{ left: PROJ.x, top: PROJ.y, width: PROJ.w, height: PROJ.h, ...style }}>
       <div style={{ width: 960, height: 540, scale: String(PROJ_SCALE), transformOrigin: "0 0" }}>
@@ -421,6 +434,7 @@ export function Projector({
                         }}
                       >
                         <Icon aria-hidden className="size-4" />
+                        <span className="text-[11px] opacity-70 tabular">{i + 1}</span>
                         {st.label}
                       </li>
                     </Fragment>
@@ -428,55 +442,52 @@ export function Projector({
                 })}
               </ol>
               <div className="flex items-center gap-4 rounded-[18px] bg-surface p-3.5 shadow-lg">
-                <span className="grid size-14 shrink-0 place-items-center rounded-full bg-accent/20 text-accent-text">
-                  <NowIcon aria-hidden className="size-7" />
-                </span>
+                {icon ?? (
+                  <span
+                    className={`grid size-14 shrink-0 place-items-center rounded-full ${results ? "bg-tag-praise/15 text-tag-praise" : "bg-accent/20 text-accent-text"}`}
+                  >
+                    <NowIcon aria-hidden className="size-7" />
+                  </span>
+                )}
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold uppercase tracking-wider text-accent-text">Now</p>
-                  <p className="font-heading text-[26px] font-bold leading-tight">{title ?? text.title}</p>
-                  <p className="text-[15px] text-fg-muted">{sub ?? text.sub}</p>
+                  <p className="font-heading text-[26px] font-bold leading-tight">{text.title}</p>
+                  <p className="text-[15px] leading-snug text-fg-muted">{text.sub}</p>
                 </div>
                 {action}
               </div>
-              <p className="mt-0.5 flex items-center gap-1.5 font-heading text-[15px] font-bold">
-                <Megaphone aria-hidden className="size-4 text-accent-text" /> Approved by the class
-                <span className="ml-auto font-semibold text-fg-muted tabular">{items.length} / 3</span>
-              </p>
-              <ol className="grid min-h-0 flex-1 grid-rows-3 gap-2">
-                {[0, 1, 2].map((i) => {
-                  const it = items[i];
-                  if (!it) {
-                    return (
-                      <li key={i} className="flex items-center gap-2.5 rounded-[var(--radius-card)] border-2 border-dashed border-line-strong px-3 text-[15px] text-fg-muted">
-                        <span className="grid size-7 place-items-center rounded-full border-2 border-dashed border-line-strong font-heading text-sm font-bold">{i + 1}</span>
-                        {i === items.length ? "Waiting for the class to approve a question" : ""}
+              {items.length === 0 ? (
+                <div className="flex-1" />
+              ) : (
+                <>
+                  <p className="mt-0.5 flex items-center gap-1.5 font-heading text-[15px] font-bold">
+                    <Megaphone aria-hidden className="size-4 text-accent-text" /> {BOARD_TEXT.onScreen(shownRound)}
+                  </p>
+                  <ol className="grid min-h-0 flex-1 gap-2" style={{ gridTemplateRows: `repeat(${Math.max(3, items.length)}, minmax(0, 1fr))` }}>
+                    {items.map((it, i) => (
+                      <li
+                        key={it.bullets[0]}
+                        className="relative flex min-h-0 items-center gap-2.5 overflow-hidden rounded-[var(--radius-card)] bg-surface pl-4 pr-3 shadow-md"
+                        style={it.style}
+                      >
+                        <span className="absolute inset-y-0 left-0 w-1.5 bg-accent" />
+                        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent font-heading text-sm font-bold text-on-accent">{i + 1}</span>
+                        <div className="min-w-0 flex-1 leading-snug">
+                          {it.bullets.map((b) => (
+                            <p key={b} className="text-[17px] font-medium">
+                              {b}
+                            </p>
+                          ))}
+                        </div>
                       </li>
-                    );
-                  }
-                  return (
-                    <li
-                      key={i}
-                      className="relative flex min-h-0 items-center gap-2.5 overflow-hidden rounded-[var(--radius-card)] bg-surface pl-4 pr-3 shadow-md"
-                      style={{ boxShadow: it.fresh ? "0 0 0 3px rgba(31,140,92,.55)" : undefined, ...it.style }}
-                    >
-                      <span className="absolute inset-y-0 left-0 w-1.5 bg-accent" />
-                      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent font-heading text-sm font-bold text-on-accent">{i + 1}</span>
-                      <div className="min-w-0 flex-1 leading-snug">
-                        {it.bullets.map((b) => (
-                          <p key={b} className="text-[18px] font-medium">
-                            {b}
-                          </p>
-                        ))}
-                      </div>
-                      {it.fresh && <span className="shrink-0 rounded-full bg-tag-praise px-2 py-0.5 text-xs font-bold text-white">New</span>}
-                    </li>
-                  );
-                })}
-              </ol>
+                    ))}
+                  </ol>
+                </>
+              )}
               <div className="flex items-center gap-4 rounded-[var(--radius-card)] bg-surface px-3 py-1.5 text-xs shadow-sm">
                 <MiniSwitch label="Students can join" />
                 <MiniSwitch label="New questions" />
                 <span className="ml-auto text-fg-muted">End session</span>
+                <span className="text-tag-concern">Close &amp; delete</span>
               </div>
             </section>
           </div>

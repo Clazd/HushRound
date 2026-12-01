@@ -12,3 +12,6 @@ next-env.d.ts
 
 # §13 evaluation: real writing samples stay off the repository
 eval/data/
+
+# Team walkthrough video (84 MB): shared directly, not kept in git
+docs/HamsRound-team-walkthrough.mp4

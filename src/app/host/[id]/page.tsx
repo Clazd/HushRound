@@ -75,24 +75,36 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
             <section className="space-y-2 rounded-[var(--radius-card)] bg-surface p-5 elevated">
               <h2 className="font-heading text-lg font-semibold">Session</h2>
               <p data-testid="menu-status">
-                {view.gate.ended ? "Ended" : "Open"}: {view.gate.approved.length} of {view.gate.maxApprovals} questions approved
+                {view.gate.ended ? "Ended" : "Open"}: {view.gate.approvals} question{view.gate.approvals === 1 ? "" : "s"} approved so far
               </p>
               <JoinedCounter joined={view.joined} />
-              {view.gate.limitReached && (
-                <p className="text-sm text-fg-muted">This session has reached its limit. Start a new session for more questions.</p>
-              )}
               <p className="text-sm text-fg-muted">Auto-deletes at {new Date(view.expiresAt).toLocaleString("en-GB")}.</p>
             </section>
 
             <section className="space-y-3 rounded-[var(--radius-card)] bg-surface p-5 elevated">
-              <h2 className="font-heading text-lg font-semibold">Approved questions</h2>
+              <h2 className="font-heading text-lg font-semibold">Questions on the screen</h2>
               <p className="text-sm text-fg-muted">
-                Keep a copy to answer them later. Close &amp; delete removes them from HamsRound; so does the automatic deletion after 24 hours.
+                Keep a copy to answer them later. They leave the screen and are deleted when the next vote starts, and Close &amp; delete removes them too.
               </p>
               <SecondaryButton onClick={() => downloadQuestions(view)} disabled={view.gate.approved.length === 0} data-testid="download-questions">
                 <Download aria-hidden className="size-4" /> Download ({view.gate.approved.length})
               </SecondaryButton>
             </section>
+
+            <details className="rounded-[var(--radius-card)] bg-surface p-5 elevated" data-testid="privacy-details">
+              <summary className="cursor-pointer font-heading text-lg font-semibold">Privacy details</summary>
+              <div className="mt-3 space-y-2 text-sm text-fg-muted">
+                <p>
+                  Each vote result adds a little random noise, so no single student&apos;s vote can be worked out. Every decision has
+                  the same privacy cost, ε = {CONFIG.epsilon.gateDecision}, and this session has used ε ={" "}
+                  <span className="tabular" data-testid="eps-spent">{view.budget.spent}</span> in total.
+                </p>
+                <p>
+                  There is no session cap: a cap would only push you to start a new session, and linking sessions together would mean
+                  tracking students, which HamsRound never does.
+                </p>
+              </div>
+            </details>
 
             <section className="space-y-3 rounded-[var(--radius-card)] bg-surface p-5 elevated">
               <h2 className="font-heading text-lg font-semibold">Host-key backup link</h2>
@@ -136,8 +148,7 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
 function downloadQuestions(view: HostView) {
   const lines = [`HamsRound: questions approved by the class (${new Date().toLocaleString("en-GB")})`, ""];
   view.gate.approved.forEach((a, i) => {
-    const time = new Date(a.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-    lines.push(`${i + 1}. [${time}]`);
+    lines.push(`${i + 1}.`);
     for (const b of a.bullets) lines.push(`   ${b}`);
     lines.push("");
   });

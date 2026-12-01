@@ -105,9 +105,13 @@ describe("SP1: sessions, joining, expiry", () => {
 });
 
 describe("sessions are live questions only", () => {
-  it("the only setting is the agree share; anything else sent is ignored", () => {
+  it("the settings are the agree share and the questions per round, with defaults; anything else is ignored", () => {
     const s = normaliseSettings({ ...({ k: 1, privacyLevel: "high", expectedClassSize: 40, mode: "timed", timerSec: 300, prompt: "x" } as object) });
-    expect(s).toEqual({ agreeShare: 0.5 });
+    expect(s).toEqual({ agreeShare: 0.5, perRound: 5 });
+    expect(normaliseSettings({ agreeShare: 0.3, perRound: 8 })).toEqual({ agreeShare: 0.3, perRound: 8 });
+    // Only the offered choices: anything else gets the default.
+    expect(normaliseSettings({ perRound: 7 }).perRound).toBe(5);
+    expect(normaliseSettings({ perRound: 1000 }).perRound).toBe(5);
   });
 
   it("a new session starts open for questions, with only the joined counter's ε spent", async () => {
@@ -117,7 +121,8 @@ describe("sessions are live questions only", () => {
     expect(doc.budget.spent).toBe(CONFIG.epsilon.joined);
     const view = await hostView(doc, clock, store);
     expect(view.gate.approved).toEqual([]);
-    expect(view.gate.maxApprovals).toBe(CONFIG.gate.maxApprovals);
+    expect(view.gate.approvals).toBe(0);
+    expect(view.budget).toEqual({ spent: CONFIG.epsilon.joined });
   });
 
   it("ending the session deletes every waiting question and vote, and can only happen once", async () => {
@@ -125,7 +130,8 @@ describe("sessions are live questions only", () => {
     const tokens = (await join(doc, 6)).map(tokenHash);
     for (const [i, t] of tokens.slice(0, 4).entries()) await ask(store, doc, t, q(`Question ${i}?`));
     const live = await hostAction(doc.id, { action: "start-vote" }, clock, store);
-    expect(live.gate.open).toHaveLength(4);
+    // At least b go out; any kept back for the next vote wait in the pool.
+    expect(live.gate.open.length).toBeGreaterThanOrEqual(CONFIG.mix.b);
     for (const t of tokens) await vote(store, live, t, live.gate.open[0].id, "a", clock);
     const ended = await hostAction(doc.id, { action: "end" }, clock, store);
     expect(ended.gate.ended).toBe(true);

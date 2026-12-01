@@ -35,3 +35,27 @@ test("How-it-works demo: chapters jump and light up, course labels only on ?cour
   // A CSP violation (for example Remotion's silent warm-up audio) shows up as a console error.
   expect(errors).toEqual([]);
 });
+
+test("Team walkthrough: chapters jump, the voice-over loads from our origin, subtitles follow it", async ({ page, context, baseURL }) => {
+  const urls: string[] = [];
+  recordRequests(context, urls);
+  const errors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+
+  await page.goto("/how/team");
+  await expect(page.getByTestId("team-demo")).toBeVisible();
+  await expect(page.getByTestId("team-chapter-intro")).toHaveAttribute("aria-current", "step");
+
+  await page.getByTestId("team-chapter-merge").click();
+  await expect(page.getByTestId("team-chapter-merge")).toHaveAttribute("aria-current", "step");
+  await expect(page.getByTestId("team-subtitle")).toBeVisible();
+  await expect.poll(() => urls.some((u) => u.endsWith("/audio/team/merge.mp3"))).toBe(true);
+
+  await page.getByTestId("team-chapter-decide").click();
+  await expect(page.getByTestId("course-tag")).toContainText("Sparse Vector");
+
+  expect(thirdParty(urls, baseURL!)).toEqual([]);
+  expect(errors).toEqual([]);
+});

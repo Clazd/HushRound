@@ -52,6 +52,7 @@ npm run eval                   # §13 evaluation → eval/results/ (approval acc
 | Threshold batch mix (b) | `src/lib/mix/pool.ts`, rounds in `src/lib/session/gate.ts` |
 | Release pipeline, discrete Laplace noise, ε budget | `src/lib/privacy/` |
 | Evaluation (§13) | `eval/`, results in `eval/results/` |
+| How-it-works demo (`/how`) and the long team walkthrough with voice-over (`/how/team`, `npm run narrate`) | `src/demo/`, `src/demo/team/`, `scripts/narrate.mjs` |
 
 ## Removed
 
@@ -84,11 +85,11 @@ The ε values add up (sequential composition, lecture 12):
 |---|---|
 | "~N joined" (once for the whole series: each phone joins in exactly one time window, so parallel composition applies) | 1.0 |
 | One decision per approved question (questions that fail cost nothing more) | 1.0 |
-| **Total for 3 approved questions: 1.0 + 3 × 1.0** | **4.0 (cap 5.0)** |
+| **Total for n approved questions: 1.0 + n × 1.0** | **shown to the host, no cap** |
 
 Approved questions are shown without "~N% agree": every question on the screen was approved anyway, and a number would cost ε 0.3 more each while saying little (it was ±20 points in a class of 30).
 
-So up to 3 questions reach the screen per session. After that the session stops taking questions (votes could no longer change anything), and the professor can start a new session.
+There is no cap per session: a cap only pushed professors to start a new session (which resets it), and a cap across sessions would mean linking students between sessions. The host menu shows the session's total under "Privacy details".
 
 ## Design decisions worth knowing
 
@@ -106,7 +107,8 @@ So up to 3 questions reach the screen per session. After that the session stops 
 - **The professor's screen only ever receives approved questions.** Its API response has no field for open questions, only a yes/no "the class is voting now" (every phone already shows that list).
 - **The professor runs rounds:** students ask (nothing is shown), the professor taps **Start vote** and every waiting question reaches the class together (at least 3), the class votes for 90 s (or until **End vote**), then the results. **Close joining** removes the QR code; no join code exists until it is opened again. **Stop questions** refuses new questions, so the next votes only finish the ones already waiting (still at least 3 per vote). No time is kept with a question.
 - **The threshold is the professor's only setting:** about half the voters (default), or about a third so a confused minority is heard.
-- **When the screen is full** (3 approvals, or the budget is used up) the session stops taking questions and deletes what was waiting, instead of letting students vote on questions that can no longer be approved.
+- **Questions per round on the screen:** the professor picks 3, 5 (default) or 8 at setup. Extra approved questions wait and come first next round, without a new vote; they are deleted if the session ends first.
+- **Similar questions are combined** at Start vote (AI grouping on the reworded text; exact repeats only without an AI provider). Repeats of a question already on the screen are dropped. The "at least 3" rule counts askers, not cards.
 - **The host menu can download the approved questions** as a text file, built in the browser; Close & delete warns that it removes them.
 - **The percentage counts only students who voted**; Skip doesn't count.
 - **One decision per question**, at the end of its 90-second window, with a Sparse Vector test that is paid when it starts, so repeated checking can't wear the protection down. The "at least k voted" rule is part of that noisy test, never a check on the true count (a true-count check would make "approved" impossible with k−1 voters and possible with k, which is not ε-DP).

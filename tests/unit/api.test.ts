@@ -8,6 +8,7 @@ import { POST as gatePOST } from "@/app/api/sessions/[id]/gate/route";
 import { POST as generalizePOST } from "@/app/api/sessions/[id]/generalize/route";
 import { CONFIG } from "@/lib/config";
 import { isReleased } from "@/lib/privacy/release";
+import { setPoolKeep } from "@/lib/session/gate";
 import { setStore } from "@/lib/store";
 import { MemoryStore } from "@/lib/store/memory";
 import { ctx, req, solved } from "./helpers";
@@ -18,6 +19,7 @@ let logs: string[];
 beforeEach(() => {
   store = new MemoryStore();
   setStore(store);
+  setPoolKeep(0); // the whole pool goes out, so the vote's size is known
   logs = [];
   for (const level of ["log", "info", "warn", "error", "debug"] as const) {
     vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
@@ -25,7 +27,10 @@ beforeEach(() => {
     });
   }
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  setPoolKeep(null);
+});
 
 async function setup(k = 3) {
   const create = await createPOST(req("/api/sessions", { method: "POST", body: { ...(await solved("create")), settings: { k } } }));
@@ -153,7 +158,7 @@ describe("API: one question through the route handlers", () => {
  * Released value. Timestamps, settings and ε are not counts.
  */
 function assertNoRawCounts(obj: unknown, path = ""): void {
-  const ALLOWED_NUMBERS = /(^|\.)(now|joinCodeRotatesAt|expiresAt|endsAt|voteEndsAt|voteSec|round|at|spent|cap|remaining|maxApprovals|agreeShare)$/;
+  const ALLOWED_NUMBERS = /(^|\.)(now|joinCodeRotatesAt|expiresAt|endsAt|voteEndsAt|voteSec|round|at|spent|approvals|agreeShare|perRound)$/;
   if (typeof obj === "number") {
     expect(path, `raw number at ${path}`).toMatch(ALLOWED_NUMBERS);
     return;

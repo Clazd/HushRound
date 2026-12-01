@@ -1,0 +1,80 @@
+{
+  "voice": "Brian (ElevenLabs premade, nPczCjzI2devNBz1zQrb), model eleven_v3. Words in [brackets] are delivery tags for the voice; the subtitles leave them out.",
+  "chapters": [
+    {
+      "id": "intro",
+      "title": "The problem",
+      "text": "Hey team. [short pause] This is the long walkthrough of HamsRound, so all of us know exactly how it works before the presentation. The problem is simple. Students don't ask questions in class, because the person who might judge them is the person who grades them. And most anonymous tools only hide the name. [thoughtful] The metadata still leaks: who stopped typing right before a question appeared, how someone writes, a live counter that jumps when one person votes. So our adversary is the professor, and the classmates: local, passive observers in the room, who can even join as a student. The server we treat as honest-but-curious. Our goal: nobody can link a question to its author, and nobody can learn how one student voted."
+    },
+    {
+      "id": "join",
+      "title": "Join",
+      "text": "Step one, joining. The professor starts a session and puts a QR code on the projector. A student scans it. [short pause] No account, no name, no email. The phone gets a fresh random token for this session only, so two sessions can't be tied to the same person. And the join code changes every thirty seconds, so a photo of the screen doesn't stay useful for long."
+    },
+    {
+      "id": "ask",
+      "title": "Ask",
+      "text": "Now Ali types his question the way he'd actually text it. Lowercase, lol, the works. [short pause] Notice that the projector shows nothing. No typing indicator, no new-question popup. That timing is exactly the metadata we're hiding."
+    },
+    {
+      "id": "reword",
+      "title": "Reworded",
+      "text": "Before anything goes anywhere, the question goes through the privacy check. It's reworded into one standard short form, so his writing style can't give him away. That's text anonymization. [thoughtful] It also flags quasi-identifiers. I was sick last week could point to him, because the professor knows who was absent. One tap swaps it for: for personal reasons. That's generalization, the same idea as in k-anonymity. Only this version is ever stored or shown. The server does see the original while it rewords it, and that's why we assume an honest server."
+    },
+    {
+      "id": "mix",
+      "title": "Mixed",
+      "text": "Here's the mix. [short pause] A question doesn't go out when it's written. It waits in a pool on the server with the others, and nothing is shown. When the professor taps Start vote, the pool is flushed as one batch, in a secret random order. That's a threshold pool mix, from lecture thirteen. Threshold: at least three askers, so a question never goes out alone. Pool: each question has a twenty-five percent chance to wait one more round. So a vote mixes questions from different rounds, and who was typing during this round stops pointing into this vote. We picked twenty-five percent from our own simulation. About ninety-seven percent of votes end up mixing rounds, for only a minute or two of extra waiting."
+    },
+    {
+      "id": "vote",
+      "title": "Vote",
+      "text": "Then everyone votes. Agree, disagree, or skip, for ninety seconds. Every phone sees the same list in the same order, the author too, so voting on your own question looks like any other vote. [short pause] And there are no live counts. If a counter went from four to five right when you tapped, anyone watching you would learn your vote. That's a differencing attack, and we simply don't give anyone a number to subtract."
+    },
+    {
+      "id": "decide",
+      "title": "Decision",
+      "text": "Now the interesting part. [thoughtful] The decision. For each question we compute one number: agree minus tau times voters, and voters minus five, and we take the smaller one. Its sensitivity is one, because one student can change it by at most one. Then we use the Sparse Vector Technique. Laplace noise goes on the threshold once per run, and on every check. If the noisy value clears the noisy threshold, it's approved. [short pause] The trick is that all the no answers share one run. So rejected questions are almost free, and we only pay epsilon equals one when something is approved. And each question is checked exactly once, when its vote ends, so nobody can keep poking it until the noise lets it through."
+    },
+    {
+      "id": "screen",
+      "title": "On the screen",
+      "text": "Approved questions go on the projector as plain text. No vote count, no percentage, no names, no time. [short pause] A count would cost extra epsilon, it would be noisy in a small class, and it adds nothing: everything on the screen was already approved by the class. Everything that wasn't approved, and every single vote, is deleted right away."
+    },
+    {
+      "id": "round2",
+      "title": "Round 2",
+      "text": "And then the next round. New questions join the one that was kept back last time, and they're shuffled together. When the vote starts, the previous round's questions leave the screen, and they're deleted from the server too, so the server never keeps more than one round. There's no limit on rounds. The professor keeps going as long as the lecture needs."
+    },
+    {
+      "id": "numbers",
+      "title": "The numbers",
+      "text": "Now the numbers, because the doctor will ask about them. [short pause] Epsilon equals one. Epsilon measures how much one student can change what anyone sees. With epsilon one, whatever one student votes, the chance of any outcome changes by at most a factor of e, about two point seven. So from the result, nobody can tell with confidence how one student voted. Smaller epsilon means more noise and more privacy. Larger means more accuracy. One is a common middle choice. [short pause] Sensitivity is one: one student changes our approval number by at most one. Together with epsilon, that sets how much Laplace noise we add. [short pause] k equals five: a question needs at least five voters, and that rule is inside the noisy test too. [short pause] Tau is the share of voters that must agree: about half by default, or about a third if the professor picks that at setup. [short pause] b equals three: a vote only starts when at least three students asked, so a question never goes out alone. [short pause] Twenty-five percent is the chance that a question waits one more round, so a vote mixes questions from different rounds. [short pause] Then ninety seconds per vote, a join code that changes every thirty seconds, three, five or eight questions on the screen per round, and everything deleted after twenty-four hours at most. [thoughtful] And the results to remember: the chance to link a question to its writer is about zero point one two in a class of forty. And with thirty voters, a question eighty percent agree with is approved ninety-two percent of the time."
+    },
+    {
+      "id": "merge",
+      "title": "Combining",
+      "text": "Now a few things the short demo doesn't show. [short pause] First, merging. If three students ask, can you explain slide twenty-three, in three different ways, the class shouldn't vote three times. So at Start vote, the AI groups questions that mean the same thing, using only the reworded text, and keeps the clearest one as the card. Without an AI key, it only merges exact repeats. And a question that repeats one already on the screen is simply dropped. [thoughtful] Here's the nice part for anonymity: the threshold counts askers, not cards. One card from three students can go out on its own, because any of the three could have asked it. And the number of askers is never shown to anyone."
+    },
+    {
+      "id": "perround",
+      "title": "Per round",
+      "text": "Second, how many questions reach the screen. At setup, the professor picks three, five, or eight per round. Five is the default. If the class approves more than that, a random few go up now, and the rest wait and come first next round, without a new vote. Picking at random among questions that are already approved is post-processing, so it costs no extra epsilon. And anything still waiting when the session ends is deleted."
+    },
+    {
+      "id": "budget",
+      "title": "Budget",
+      "text": "Third, the budget. Every release costs epsilon, and the costs add up. The approximately N joined counter costs epsilon one, once, because every phone is counted in exactly one time window. That's parallel composition. Each approval costs epsilon one, and approvals add up. That's sequential composition. So a session with five approved questions has used epsilon six in total. [short pause] There's no cap per session, on purpose. A professor could simply start a new session to reset it, and a cap across sessions would mean recognising the same student twice, which breaks unlinkability. Instead, the total is shown honestly to the professor, in the host menu, under privacy details."
+    },
+    {
+      "id": "limits",
+      "title": "Limits",
+      "text": "Last deep dive: the limits, and how to talk about them. Say them yourself, before the doctor asks. It shows we understand the system. [short pause] One: we assume an honest server. It sees which phone sent which text while rewording, and if an AI provider is set up, it sees the original text too. The fix would be independent mix servers, or a trusted execution environment. [short pause] Two: quiet classes wait longer, because a vote needs three askers. That's the price of never sending a question alone. [short pause] Three: small classes are noisy. With twenty voters, about one clear decision in ten goes the wrong way. With thirty or more it's much better. That's the trade-off of epsilon one. [short pause] Four: fake phones. One person with several phones gets several votes, and the guarantee for that person weakens to g times epsilon. The bot check only slows this down. [short pause] Five: rewording helps, but it doesn't erase writing style completely. A classifier still finds the writer sixty-one percent of the time, down from ninety-five. That's why the mix and the vote add protection on top."
+    },
+    {
+      "id": "qa",
+      "title": "Likely questions",
+      "text": "Before we finish, here are the questions the doctor is most likely to ask, with short answers. [short pause] Why not just encrypt the questions? Because the class has to read them. What we hide is who sent them, and when. That's anonymous communication. [short pause] What does epsilon equals one mean? Whether one student voted agree or disagree changes the chance of any outcome by at most a factor of about two point seven. [short pause] Why Sparse Vector, and not plain Laplace? Because all the no answers share one epsilon, so we only pay when a question is approved. [short pause] Why at least three askers? So a question never goes out alone. [short pause] Why no cap on epsilon? A new session would reset it, and a cap across sessions would link students. So we show the total honestly instead. [short pause] And what if the server is malicious? That's out of scope. The fix would be several independent mix servers, or a trusted execution environment. [thoughtful] Keep every answer to one or two sentences, and give the numbers. The rest are in the questions PDF. [chuckles] That's it. See you at the presentation."
+    }
+  ]
+}

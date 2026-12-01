@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newBudget, remaining, trySpend } from "@/lib/privacy/budget";
+import { newBudget, spend } from "@/lib/privacy/budget";
 import { discreteLaplace, discreteLaplaceVariance } from "@/lib/privacy/noise";
 import { fromNoisy, isReleased, releaseCount, SUPPRESSED_LABEL } from "@/lib/privacy/release";
 
@@ -64,13 +64,13 @@ describe("F8 release pipeline", () => {
 });
 
 describe("ε budget", () => {
-  it("enforces the hard cap", () => {
+  it("adds up every spend exactly (shown to the host), and refuses a non-positive ε", () => {
     const b = newBudget();
-    expect(b.cap).toBe(5);
-    let ok = 0;
-    while (trySpend(b, 0.5)) ok++;
-    expect(ok).toBe(10);
-    expect(remaining(b)).toBe(0);
-    expect(trySpend(b, 0.01)).toBe(false);
+    for (let i = 0; i < 10; i++) spend(b, 0.1);
+    expect(b.spent).toBe(1);
+    spend(b, 1);
+    expect(b.spent).toBe(2);
+    expect(() => spend(b, 0)).toThrow(RangeError);
+    expect(() => spend(b, Number.NaN)).toThrow(RangeError);
   });
 });

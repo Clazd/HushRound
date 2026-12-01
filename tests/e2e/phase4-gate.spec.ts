@@ -9,7 +9,8 @@ test("SP15 Class Gate: ask, insult rejected, Start vote, vote, End vote, only ap
   await page.goto("/new");
   await page.getByTestId("start").click();
   await expect(page.getByTestId("gate-board")).toBeVisible();
-  await expect(page.getByTestId("gate-empty")).toBeVisible();
+  await expect(page.getByTestId("stage-panel")).toHaveAttribute("data-stage", "ask");
+  await expect(page.getByTestId("approved-item")).toHaveCount(0);
 
   const joinUrl = await scanQr(page);
   const phones: { ctx: BrowserContext; page: Page }[] = [];
@@ -83,6 +84,8 @@ test("SP15 Class Gate: ask, insult rejected, Start vote, vote, End vote, only ap
   const board = await page.getByTestId("gate-board").textContent();
   for (const item of await page.getByTestId("approved-item").allTextContents()) {
     expect(shown.some((q) => item.includes(q))).toBe(true);
+    // Text only: no approval time (one less piece of timing metadata).
+    expect(item).not.toMatch(/\b\d{1,2}:\d{2}\b/);
   }
   expect(board).not.toContain("idiot");
   expect(thirdParty(urls, baseURL!)).toEqual([]);

@@ -9,11 +9,11 @@
 import { CONFIG } from "../config";
 import { hmacBytes, safeEqual, sha256Hex } from "../crypto/hash";
 import { randomId } from "../crypto/random";
-import { newBudget, remaining, trySpend } from "../privacy/budget";
+import { newBudget, spend } from "../privacy/budget";
 import { discreteLaplace } from "../privacy/noise";
 import { fromNoisy, type Released } from "../privacy/release";
 import { getStore, LockBusy, type Store, withLock } from "../store";
-import { advanceGate, endGate, endVote, gateDue, type HostGateView, hostGateView, newGateState, startVote, type StudentGateView, studentGateView } from "./gate";
+import { advanceGate, endGate, endVote, gateDue, type HostGateView, hostGateView, type MergePlan, newGateState, planMerge, startVote, type StudentGateView, studentGateView } from "./gate";
 import { K, type SessionDoc, type SessionSettings } from "./model";
 
 export class SessionError extends Error {
@@ -36,11 +36,13 @@ const ACTION_LOCK = { ttlSec: 30, waitMs: 30_000 };
 /** The only setting: how many voters must agree. Everything else is fixed in CONFIG. */
 export interface SettingsInput {
   agreeShare?: unknown;
+  perRound?: unknown;
 }
 
 export function normaliseSettings(input: SettingsInput): SessionSettings {
   return {
     agreeShare: (CONFIG.gate.agreeShares as readonly unknown[]).includes(input.agreeShare) ? (input.agreeShare as number) : CONFIG.gate.questionTau,
+    perRound: (CONFIG.gate.perRoundChoices as readonly unknown[]).includes(input.perRound) ? (input.perRound as number) : CONFIG.gate.perRound,
   };
 }
 
@@ -98,7 +100,7 @@ export async function createSession(
   const hostKey = randomId(32);
   const budget = newBudget();
   // The joined counter's ε is paid once, up front.
-  trySpend(budget, CONFIG.epsilon.joined);
+  spend(budget, CONFIG.epsilon.joined);
   const doc: SessionDoc = {
     id,
     hostKeyHash: sha256Hex(hostKey),
@@ -258,6 +260,12 @@ export const HOST_ACTIONS: readonly HostAction["action"][] = ["end", "start-vote
  * is deleted). Close & delete is separate (closeSession).
  */
 export async function hostAction(id: string, act: HostAction, now = Date.now(), store: Store = getStore()) {
+  // Start vote, step 1: combine similar questions before taking the lock (the AI can take seconds).
+  let merge: MergePlan | undefined;
+  if (act.action === "start-vote") {
+    const before = await loadSession(id, store);
+    if (before) merge = await planMerge(store, before, async () => (await store.incr(K.aiCalls(id), expSec(before))) <= CONFIG.aiCallsPerSession);
+  }
   return withLock(
     store,
     K.session(id),
@@ -268,7 +276,7 @@ export async function hostAction(id: string, act: HostAction, now = Date.now(), 
       if (doc.gate.ended) throw new SessionError("This session has ended", 409);
       switch (act.action) {
         case "start-vote":
-          await startVote(store, doc, now);
+          await startVote(store, doc, now, merge);
           break;
         case "end-vote":
           await endVote(store, doc, now);
@@ -332,7 +340,8 @@ export interface HostView {
   /** null while joining is closed (no code exists then). */
   joinCode: string | null;
   joinCodeRotatesAt: number | null;
-  budget: { spent: number; cap: number; remaining: number };
+  /** The session's total privacy loss so far (ε): "~N joined" + 1 per approval. */
+  budget: { spent: number };
   expiresAt: number;
   /** Approved questions only. */
   gate: HostGateView;
@@ -350,7 +359,7 @@ export async function hostView(doc: SessionDoc, now = Date.now(), store: Store =
     joinOpen: doc.joinOpen,
     joinCode: join?.code ?? null,
     joinCodeRotatesAt: join?.rotatesAt ?? null,
-    budget: { spent: doc.budget.spent, cap: doc.budget.cap, remaining: remaining(doc.budget) },
+    budget: { spent: doc.budget.spent },
     expiresAt: doc.expiresAt,
     gate: hostGateView(doc),
   };

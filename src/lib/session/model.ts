@@ -3,6 +3,8 @@ import type { Budget } from "../privacy/budget";
 export interface SessionSettings {
   /** Share of voters that must agree for a question to reach the screen (one of CONFIG.gate.agreeShares). */
   agreeShare: number;
+  /** Questions on the screen per round (one of CONFIG.gate.perRoundChoices). */
+  perRound?: number;
 }
 
 export interface JoinedState {
@@ -55,10 +57,14 @@ export interface GateState {
   pooled: number;
   /** The questions of the current vote. */
   open: GateItem[];
+  /** What is on the big screen now: the questions the LAST vote approved. Cleared when the next vote starts. */
   approved: GateApproved[];
+  /** Approvals so far in the whole session (each one spent ε). */
+  approvals?: number;
+  /** Approved, but no room on the screen this round: shown first in the next round's results. Never in a view. */
+  queue?: GateApproved[];
   /** Current Sparse Vector run (its ε is already spent). Never in a view. */
   run: { rho: number; epsilon: number } | null;
-  limitReached: boolean;
   /** The professor stopped new questions: only the ones already waiting are voted on. */
   askClosed: boolean;
   ended: boolean;

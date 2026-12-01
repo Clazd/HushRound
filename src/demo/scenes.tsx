@@ -1,10 +1,10 @@
 /**
- * The demo's chapters. Each one has a "world" (Sara's phone big on the left,
+ * The demo's chapters. Each one has a "world" (Ali's phone big on the left,
  * the projector or the server smaller on the right) that the camera zooms
  * into, and a short headline on the right. Frame numbers are relative to the
  * chapter.
  */
-import { Check, Dices, Loader2, Lock, Play, Send, Trash2 } from "lucide-react";
+import { ArrowRight, Check, Dices, Hourglass, Loader2, Play, Send, Square, ThumbsUp, Trash2 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { FlagBanner } from "@/components/ui";
@@ -22,6 +22,7 @@ import {
   phoneShot,
   ProjButton,
   Projector,
+  type ProjStage,
   ProjRing,
   QrImage,
   rightShot,
@@ -36,7 +37,8 @@ import {
   WIDE,
   World,
 } from "./parts";
-import { OTHERS, SARA_GENERIC, SARA_TYPED } from "./timeline";
+import { BOARD_TEXT, PHONE_TEXT } from "@/lib/copy";
+import { OTHERS, ALI_GENERIC, ALI_TYPED, ROUND2 } from "./timeline";
 
 export interface SceneProps {
   joinUrl: string;
@@ -49,9 +51,96 @@ const noop = () => undefined;
 /** The projector card's Start vote button (tapped at `at`, if given). */
 const startVote = (at?: number) => (
   <ProjButton at={at}>
-    <Play aria-hidden className="size-5" /> Start vote
+    <Play aria-hidden className="size-5 fill-current" /> {BOARD_TEXT.startVote}
   </ProjButton>
 );
+
+// ---------------------------------------------------------------- the student page, as the app draws it
+
+/** A question's lines. Ali's has two, and they stay two everywhere. */
+function Lines({ bullets, className }: { bullets: readonly string[]; className?: string }) {
+  return (
+    <>
+      {bullets.map((b) => (
+        <p key={b} className={className}>
+          {b}
+        </p>
+      ))}
+    </>
+  );
+}
+
+/** Top of the student page: the class's questions (or "no vote"), and the rule. */
+function ClassQuestions({ clock, glow = 0, children }: { clock?: string; glow?: number; children?: ReactNode }) {
+  return (
+    <section>
+      <SectionTitle>{PHONE_TEXT.questions}</SectionTitle>
+      {clock && <p className="mb-3 tabular text-fg-muted">{PHONE_TEXT.voteClock(clock)}</p>}
+      {children ?? (
+        <p
+          className="rounded-md text-fg-muted"
+          style={glow > 0 ? { color: "var(--text)", background: `rgba(245,181,68,${0.22 * glow})`, boxShadow: `0 0 0 ${6 * glow}px rgba(245,181,68,${0.22 * glow})` } : undefined}
+        >
+          {PHONE_TEXT.noVote}
+        </p>
+      )}
+      <p className="mt-3 text-xs text-fg-muted">{PHONE_TEXT.rule("about half")}</p>
+    </section>
+  );
+}
+
+/** The ask box, empty or being typed in, with its button. */
+function AskBox({ text = "", active = false, caret, button, children }: { text?: string; active?: boolean; caret?: ReactNode; button: ReactNode; children?: ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <div>
+        <p className="mb-2 font-heading text-xl font-semibold">{PHONE_TEXT.ask}</p>
+        <div className={`h-28 rounded-[var(--radius-input)] bg-raised p-4 leading-snug text-fg ${active ? "border-2 border-accent" : "border border-line-strong"}`}>
+          {text}
+          {caret}
+        </div>
+      </div>
+      {button}
+      {children}
+      <p className="text-xs text-fg-muted">{PHONE_TEXT.footnote}</p>
+    </section>
+  );
+}
+
+const checkButton = (label: ReactNode = PHONE_TEXT.checkPrivacy, at?: number) => (
+  <Btn primary at={at}>
+    {label}
+  </Btn>
+);
+
+/** After Send, the same card the app shows. */
+function SentNote({ p }: { p: number }) {
+  return (
+    <div className="flex items-start gap-3 rounded-[var(--radius-card)] border-2 border-accent bg-surface p-4" style={appear(p, 16)}>
+      <Send aria-hidden className="mt-0.5 size-5 shrink-0 text-accent-text" />
+      <p>
+        <b className="font-heading">Sent.</b> {PHONE_TEXT.sent}
+      </p>
+    </div>
+  );
+}
+
+/** "On the big screen": the projector's list, in the projector's order. */
+function OnScreenList({ items }: { items: { bullets: readonly string[]; p: number }[] }) {
+  if (!items.some((it) => it.p > 0)) return null;
+  return (
+    <section>
+      <SectionTitle icon="screen">{PHONE_TEXT.onScreen}</SectionTitle>
+      <div className="space-y-3">
+        {items.map((it) => (
+          <article key={it.bullets[0]} className="rounded-[var(--radius-card)] bg-surface p-4" style={appear(it.p, 16)}>
+            <Lines bullets={it.bullets} />
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 /** A big round icon with a title and one line under it: the phone's simple screens. */
 function PhoneMoment({
@@ -132,34 +221,28 @@ export function Join({ joinUrl, course }: SceneProps) {
 
 export function Ask({ joinUrl, course }: SceneProps) {
   const frame = useCurrentFrame();
-  const typed = SARA_TYPED.slice(0, Math.floor(interpolate(frame, [30, 140], [0, SARA_TYPED.length], clamp)));
+  const typed = ALI_TYPED.slice(0, Math.floor(interpolate(frame, [30, 140], [0, ALI_TYPED.length], clamp)));
   const checking = frame >= 168;
   return (
     <>
-      <World shots={[{ at: 0, ...WIDE }, { at: 6, len: 30, ...phoneShot(340) }]}>
+      <World shots={[{ at: 0, ...WIDE }, { at: 6, len: 30, ...phoneShot(400) }]}>
         <Projector joinUrl={joinUrl} joined="~28 joined" action={startVote()} style={{ opacity: interpolate(frame, [6, 36], [1, 0.4], clamp) }} />
         <Phone>
-          <div className="space-y-6 pt-2">
-            <section>
-              <SectionTitle>Questions from the class</SectionTitle>
-              <p className="text-lg text-fg-muted">None to vote on right now.</p>
-            </section>
-            <section>
-              <p className="mb-2 font-heading text-xl font-semibold">Ask a question</p>
-              <div className="h-48 rounded-[var(--radius-input)] border-2 border-accent bg-raised p-4 text-xl leading-snug text-fg">
-                {typed}
-                {frame < 160 && <span className="ml-0.5 inline-block h-6 w-0.5 translate-y-1 bg-accent" style={{ opacity: Math.floor(frame / 8) % 2 }} />}
-              </div>
-              <Btn primary at={164} className="mt-4">
-                {checking ? (
+          <div className="space-y-6">
+            <ClassQuestions />
+            <AskBox
+              text={typed}
+              active
+              caret={frame < 160 && <span className="ml-0.5 inline-block h-5 w-0.5 translate-y-1 bg-accent" style={{ opacity: Math.floor(frame / 8) % 2 }} />}
+              button={checkButton(
+                checking ? (
                   <>
-                    <Loader2 aria-hidden className="size-5" style={{ transform: `rotate(${frame * 12}deg)` }} /> Checking privacy…
+                    <Loader2 aria-hidden className="size-5" style={{ transform: `rotate(${frame * 12}deg)` }} /> {PHONE_TEXT.checking}
                   </>
-                ) : (
-                  "Check privacy"
-                )}
-              </Btn>
-            </section>
+                ) : undefined,
+                164,
+              )}
+            />
           </div>
         </Phone>
       </World>
@@ -212,16 +295,25 @@ export function Reword({ joinUrl, course }: SceneProps) {
   const buttons = useProgress(120, 14);
   const leaving = frame >= 236;
   const fly = interpolate(frame, [236, 282], [0, 1], { ...clamp, easing: easeInOut });
+  // Sent: it goes to the server (nobody sees it), not to the projector. It lands where chapter 4 starts.
+  const serverIn = interpolate(frame, [222, 242], [0, 1], clamp);
+  const land = interpolate(fly, [0.55, 0.9], [0, 1], clamp);
+  const from = { x: PHONE.x + 32, y: 345 };
+  const to = { x: SERVER.x + 2 + SLOT(0).x, y: SERVER.y + 2 + SLOT(0).y };
+  const flyAt = { left: from.x + (to.x - from.x) * fly, top: from.y + (to.y - from.y) * fly - Math.sin(fly * Math.PI) * 60 };
   return (
     <>
       <World shots={[{ at: 0, ...phoneShot(340) }, { at: 88, len: 30, ...phoneShot(480) }, { at: 226, len: 28, ...WIDE }]}>
-        <Projector joinUrl={joinUrl} joined="~28 joined" action={startVote()} style={{ opacity: interpolate(frame, [226, 254], [0.4, 1], clamp) }} />
+        <Projector joinUrl={joinUrl} joined="~28 joined" action={startVote()} style={{ opacity: 0.4 * (1 - serverIn) }} />
+        <Server style={{ opacity: serverIn, transform: `scale(${0.94 + 0.06 * serverIn})` }}>
+          <StartVote at={1e6} />
+        </Server>
         <Phone>
           <div className="space-y-4 pt-1">
-            <p className="font-heading text-2xl font-bold">Check your question</p>
+            <p className="font-heading text-2xl font-bold">{PHONE_TEXT.checkTitle}</p>
             <section className="relative rounded-[var(--radius-card)] bg-surface p-4" style={{ opacity: 1 - 0.45 * strike }}>
               <h3 className="mb-1 text-sm font-semibold text-fg-muted">Your words</h3>
-              <p className="text-fg-muted">{SARA_TYPED}</p>
+              <p className="text-fg-muted">{ALI_TYPED}</p>
               <span className="absolute left-4 top-[58%] h-[3px] rounded bg-tag-concern" style={{ width: `${strike * 88}%` }} />
             </section>
             <section
@@ -230,7 +322,7 @@ export function Reword({ joinUrl, course }: SceneProps) {
             >
               <h3 className="mb-2 text-sm font-semibold text-accent-text">What the class will see</h3>
               <ul className="space-y-2">
-                <Bullet style={reveal(b1)}>{SARA_GENERIC[0]}</Bullet>
+                <Bullet style={reveal(b1)}>{ALI_GENERIC[0]}</Bullet>
                 <Bullet style={reveal(b2)}>
                   {generic ? (
                     <>
@@ -252,39 +344,49 @@ export function Reword({ joinUrl, course }: SceneProps) {
             </section>
             <div className="relative" style={{ opacity: Math.min(1, flagPop), transform: `scale(${0.85 + 0.15 * flagPop})`, transformOrigin: "top center" }}>
               {generic ? (
-                <FlagBanner phrase="I was sick last week" reason="Replaced with a generic version" removed />
+                <FlagBanner phrase="I was sick last week" reason={PHONE_TEXT.replaced} removed />
               ) : (
                 <FlagBanner phrase="I was sick last week" reason="mentions your absence" onGeneric={noop} onEdit={noop} />
               )}
               <TapRing at={152} x={105} y={126} />
             </div>
-            <div className="grid grid-cols-2 gap-3" style={appear(buttons, 16)}>
-              <Btn primary at={228}>
-                <Send aria-hidden className="size-5" /> Send
-              </Btn>
-              <Btn>Edit</Btn>
+            <div className="space-y-3" style={appear(buttons, 16)}>
+              <div className="grid grid-cols-2 gap-3">
+                <Btn primary at={228}>
+                  <Send aria-hidden className="size-5" /> {PHONE_TEXT.send}
+                </Btn>
+                <Btn>Edit</Btn>
+              </div>
+              <p className="text-xs text-fg-muted">{PHONE_TEXT.sendNote}</p>
             </div>
           </div>
         </Phone>
-        {leaving && fly < 1 && (
-          <div
-            data-theme="night"
-            className="absolute w-[350px] rounded-[var(--radius-card)] border-2 border-accent bg-raised p-4 text-fg shadow-2xl"
-            style={{
-              left: PHONE.x + 32 + fly * 760,
-              top: 345 + fly * 190 + Math.sin(fly * Math.PI) * 30,
-              scale: String(1 - 0.3 * fly),
-              rotate: `${fly * 8}deg`,
-              opacity: interpolate(fly, [0.75, 1], [1, 0], clamp),
-            }}
-          >
-            <p className="mb-2 text-sm font-semibold text-accent-text">What the class will see</p>
-            <ul className="space-y-2">
-              {SARA_GENERIC.map((b) => (
-                <Bullet key={b}>{b}</Bullet>
-              ))}
-            </ul>
-          </div>
+        {leaving && (
+          <>
+            {land < 1 && (
+              <div
+                data-theme="night"
+                className="absolute w-[350px] rounded-[var(--radius-card)] border-2 border-accent bg-raised p-4 text-fg shadow-2xl"
+                style={{ ...flyAt, rotate: `${Math.sin(fly * Math.PI) * 6}deg`, opacity: 1 - land }}
+              >
+                <p className="mb-2 text-sm font-semibold text-accent-text">What the class will see</p>
+                <ul className="space-y-2">
+                  {ALI_GENERIC.map((b) => (
+                    <Bullet key={b}>{b}</Bullet>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {/* The same card as it waits on the server: exactly where chapter 4 shows it. */}
+            <div
+              data-theme="night"
+              className="absolute w-[380px] rounded-[var(--radius-card)] border-2 border-accent bg-surface p-5 text-[20px] leading-snug text-fg shadow-xl"
+              style={{ ...flyAt, rotate: `${Math.sin(fly * Math.PI) * 6}deg`, opacity: land }}
+            >
+              <span className="absolute -top-4 left-4 rounded-full bg-accent px-3 py-0.5 text-sm font-bold text-on-accent">Ali&apos;s</span>
+              <Lines bullets={ROUND.ali} />
+            </div>
+          </>
         )}
       </World>
       <Headline
@@ -303,93 +405,127 @@ export function Reword({ joinUrl, course }: SceneProps) {
 
 // ---------------------------------------------------------------- 4. Mixed
 
-const MIX_CARDS = [
-  { key: "sara", text: SARA_GENERIC[0], arrive: 8 },
-  { key: "kanon", text: OTHERS.kanon, arrive: 52 },
-  { key: "exam", text: OTHERS.exam, arrive: 80 },
-  { key: "slides", text: OTHERS.slides, arrive: 108 },
-] as const;
+/** The three questions of round 1. Ali's keeps its two lines everywhere. */
+const ROUND = {
+  ali: ALI_GENERIC,
+  kanon: [OTHERS.kanon],
+  exam: [OTHERS.exam],
+} as const;
+type QKey = keyof typeof ROUND;
+
+const MIX_CARDS: { key: QKey; arrive: number }[] = [
+  // Already there: it landed at the end of chapter 3.
+  { key: "ali", arrive: 0 },
+  { key: "kanon", arrive: 52 },
+  { key: "exam", arrive: 80 },
+];
 
 /** Card slots inside the server box, and where each card goes in the shuffle. */
-const SLOT = (i: number) => ({ x: 40 + (i % 2) * 420, y: 160 + Math.floor(i / 2) * 160 });
-const SHUFFLED: Record<string, number> = { sara: 3, kanon: 2, exam: 0, slides: 1 };
+const SLOT = (i: number) => ({ x: 40 + (i % 2) * 420, y: i < 2 ? 128 : 312 });
+/** The shuffled order: the order every phone shows in the vote. */
+const SHUFFLED: Record<QKey, number> = { kanon: 0, exam: 1, ali: 2 };
+const VOTE_ORDER = (Object.keys(SHUFFLED) as QKey[]).sort((a, b) => SHUFFLED[a] - SHUFFLED[b]);
+
+/**
+ * Pool mix: a classmate's question (index into ROUND2) that is waiting too, but
+ * that Start vote keeps back at random. It stays on the server, unseen, and
+ * goes in round 2's vote, so nobody can tell which round it was written in.
+ */
+const KEPT_Q = 1;
+const KEPT_IN = 112;
+const KEPT_AT = 300;
+/** It sits in the box's 4th slot, in both rounds. */
+const KEPT_SLOT = SLOT(3);
+/** The voted questions leave for the phones after the kept one is marked, so all 4 are seen together. */
+const MIX_OUT = 340;
+function KeptTag({ children, p = 1 }: { children: ReactNode; p?: number }) {
+  return (
+    <span
+      className="absolute -top-4 left-4 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-raised px-3 py-0.5 text-sm font-bold text-fg"
+      style={{ opacity: p }}
+    >
+      <Hourglass aria-hidden className="size-3.5" />
+      {children}
+    </span>
+  );
+}
 
 /** The professor's Start vote button (on the projector), tapped once enough questions wait. */
 const START_TAP = 170;
-function StartVote() {
+function StartVote({ at = START_TAP }: { at?: number }) {
+  const frame = useCurrentFrame();
   return (
     <div className="absolute right-7 top-6 flex flex-col items-end gap-1">
       <span className="text-sm text-fg-muted">On the projector</span>
-      {startVote(START_TAP)}
+      {frame < at + 8 ? (
+        startVote(at)
+      ) : (
+        <ProjButton quiet>
+          <ThumbsUp aria-hidden className="size-5" /> Voting…
+        </ProjButton>
+      )}
     </div>
   );
 }
 
-export function Mix({ joinUrl, course }: SceneProps) {
+export function Mix({ course }: SceneProps) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const projOut = interpolate(frame, [0, 16], [1, 0], clamp);
-  const serverIn = useProgress(4, 20);
   const shuffle = interpolate(frame, [178, 228], [0, 1], { ...clamp, easing: easeInOut });
-  const hers = interpolate(frame, [182, 200], [1, 0], clamp);
+  const his = interpolate(frame, [182, 200], [1, 0], clamp);
   const q = usePop(198);
-  const qOut = interpolate(frame, [236, 248], [1, 0], clamp);
-  const sent = usePop(6);
-  const dots = Math.floor(frame / 9) % 3;
+  const qOut = interpolate(frame, [292, 304], [1, 0], clamp);
+  const sent = useProgress(4, 16);
+  const kept = spring({ frame: frame - KEPT_IN, fps, config: { damping: 14 } });
+  const keptTag = interpolate(frame, [KEPT_AT, KEPT_AT + 12], [0, 1], clamp);
   return (
     <>
-      <World shots={[{ at: 0, ...WIDE }, { at: 24, len: 30, ...rightShot(1.12) }, { at: 240, len: 28, ...WIDE }]}>
-        <Projector
-          joinUrl={joinUrl}
-          joined="~28 joined"
-          action={startVote()}
-          style={{ opacity: projOut, transform: `translateY(${(1 - projOut) * 40}px)` }}
-        />
+      <World
+        shots={[
+          { at: 0, ...WIDE },
+          { at: 24, len: 30, ...rightShot(1.12) },
+          { at: 410, len: 28, ...WIDE },
+        ]}
+      >
         <Phone>
-          <PhoneMoment icon={<Send className="size-14" />} title="Sent" line="Waits for the next vote, with the others" pop={sent}>
-            <p className="mt-4 font-heading text-5xl font-bold text-accent">
-              {[0, 1, 2].map((i) => (
-                <span key={i} style={{ opacity: i === dots ? 1 : 0.25 }}>
-                  •
-                </span>
-              ))}
-            </p>
-          </PhoneMoment>
+          <div className="space-y-6">
+            <ClassQuestions />
+            <AskBox button={checkButton()}>
+              <SentNote p={sent} />
+            </AskBox>
+          </div>
         </Phone>
-        <Server style={{ opacity: serverIn, transform: `scale(${0.94 + 0.06 * serverIn})` }}>
+        <Server>
           <StartVote />
           {MIX_CARDS.map((c, i) => {
             const a = SLOT(i);
             const b = SLOT(SHUFFLED[c.key]);
             const x = a.x + (b.x - a.x) * shuffle;
-            const y = a.y + (b.y - a.y) * shuffle - Math.sin(shuffle * Math.PI) * 70 * (i % 2 ? 1 : -1);
-            const p =
-              c.key === "sara"
-                ? interpolate(frame, [c.arrive, c.arrive + 26], [0, 1], { ...clamp, easing: easeOut })
-                : spring({ frame: frame - c.arrive, fps, config: { damping: 14 } });
-            const fromX = c.key === "sara" ? -560 : 0;
-            const fromY = c.key === "sara" ? 0 : -320;
+            const y = a.y + (b.y - a.y) * shuffle - Math.sin(shuffle * Math.PI) * 60 * (i % 2 ? 1 : -1);
+            const p = c.key === "ali" ? 1 : spring({ frame: frame - c.arrive, fps, config: { damping: 14 } });
+            const fromY = -110;
             const order = SHUFFLED[c.key];
-            const out = interpolate(frame, [248 + order * 7, 280 + order * 7], [0, 1], { ...clamp, easing: (t) => t * t });
+            // They leave for the phones only at the very end, so the box is never empty on screen.
+            const out = interpolate(frame, [MIX_OUT + order * 6, MIX_OUT + 24 + order * 6], [0, 1], { ...clamp, easing: (t) => t * t });
             return (
               <div
                 key={c.key}
-                className={`absolute w-[380px] rounded-[var(--radius-card)] border-2 bg-surface p-5 text-[21px] leading-snug shadow-xl ${
-                  c.key === "sara" && hers > 0.5 ? "border-accent" : "border-transparent"
+                className={`absolute w-[380px] rounded-[var(--radius-card)] border-2 bg-surface p-5 text-[20px] leading-snug shadow-xl ${
+                  c.key === "ali" && his > 0.5 ? "border-accent" : "border-transparent"
                 }`}
                 style={{
-                  left: x + (1 - p) * fromX + out * 1000,
+                  left: x + out * 1000,
                   top: y + (1 - p) * fromY,
-                  opacity: (frame >= c.arrive ? 1 : 0) * (1 - out),
+                  opacity: (frame >= c.arrive ? Math.min(1, p * 2) : 0) * (1 - out),
                   rotate: `${(1 - Math.min(1, p)) * (i % 2 ? 10 : -10) + Math.sin(shuffle * Math.PI) * (i % 2 ? 6 : -6)}deg`,
                 }}
               >
-                {c.key === "sara" && (
-                  <span className="absolute -top-4 left-4 rounded-full bg-accent px-3 py-0.5 text-sm font-bold text-on-accent" style={{ opacity: hers }}>
-                    Sara&apos;s
+                {c.key === "ali" && (
+                  <span className="absolute -top-4 left-4 rounded-full bg-accent px-3 py-0.5 text-sm font-bold text-on-accent" style={{ opacity: his }}>
+                    Ali&apos;s
                   </span>
                 )}
-                {c.text}
+                <Lines bullets={ROUND[c.key]} />
               </div>
             );
           })}
@@ -405,6 +541,24 @@ export function Mix({ joinUrl, course }: SceneProps) {
           >
             ?
           </span>
+          {/* Waiting like the others, but kept back at random by Start vote: it stays for the next round. */}
+          <div
+            className={`absolute w-[380px] rounded-[var(--radius-card)] border-2 bg-surface p-5 text-[20px] leading-snug shadow-xl ${
+              keptTag > 0.5 ? "border-dashed border-line-strong" : "border-transparent"
+            }`}
+            style={{
+              left: KEPT_SLOT.x,
+              top: KEPT_SLOT.y + (1 - kept) * -110,
+              opacity: frame >= KEPT_IN ? Math.min(1, kept * 2) : 0,
+              rotate: `${(1 - Math.min(1, kept)) * 10}deg`,
+            }}
+          >
+            <KeptTag p={keptTag}>Kept for the next round</KeptTag>
+            {ROUND2[KEPT_Q]}
+            <p className="mt-2 text-base text-fg-muted" style={{ opacity: keptTag }}>
+              Picked at random. Not in this vote.
+            </p>
+          </div>
         </Server>
       </World>
       <Headline
@@ -412,10 +566,11 @@ export function Mix({ joinUrl, course }: SceneProps) {
         name="Mixed"
         beats={[
           { at: 0, title: "Mixed with the *others*", sub: "Questions wait. Nothing is shown yet." },
-          { at: 140, title: "The professor starts the *vote*", sub: "All of them leave together. Never fewer than 3." },
-          { at: 200, title: "Which one is *Sara's?*", sub: "Shuffled. Nobody can tell." },
+          { at: 140, title: "The *vote* starts", sub: "The professor taps Start vote. At least 3 leave together." },
+          { at: 200, title: "Which one is *Ali's?*", sub: "Shuffled. Nobody can tell." },
+          { at: KEPT_AT - 8, title: "One *stays* in the pool", sub: "Picked at random. It goes in the next vote." },
         ]}
-        course={course ? "Threshold batch mix: b = 3, one batch per round, random order" : undefined}
+        course={course ? "Threshold pool mix: b = 3, a random few kept for the next round, random order" : undefined}
       />
     </>
   );
@@ -423,20 +578,44 @@ export function Mix({ joinUrl, course }: SceneProps) {
 
 // ---------------------------------------------------------------- 5. Vote
 
-const VOTE_LIST = [OTHERS.kanon, SARA_GENERIC[0], OTHERS.exam];
+/** The vote's time left, counting down across the Vote and Decision chapters. */
+export const voteClock = (secs: number) => {
+  const s = Math.max(0, secs);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
 
-function VoteList({ choices, ats = [] }: { choices: (Vote | undefined)[]; ats?: number[] }) {
+/** The vote list, in the shuffled order, as every phone shows it. */
+function VoteItems({
+  list = VOTE_ORDER.map((k) => ROUND[k]),
+  choices,
+  ats = [],
+  enter,
+}: {
+  list?: readonly (readonly string[])[];
+  choices: (Vote | undefined)[];
+  ats?: number[];
+  enter?: number[];
+}) {
   return (
     <div className="space-y-3">
-      {VOTE_LIST.map((q, i) => (
-        <article key={q} className="space-y-3 rounded-[var(--radius-card)] bg-surface p-4">
-          <p className="text-[17px] leading-snug">{q}</p>
+      {list.map((bullets, i) => (
+        <article
+          key={bullets[0]}
+          className="space-y-3 rounded-[var(--radius-card)] bg-surface p-4"
+          style={enter ? { opacity: enter[i], transform: `translateX(${(1 - enter[i]) * 90}px)` } : undefined}
+        >
+          <Lines bullets={bullets} className="text-lg leading-snug" />
           <VoteRow chosen={choices[i]} at={choices[i] ? ats[i] : undefined} />
         </article>
       ))}
     </div>
   );
 }
+
+/** Ali's votes, in list order (kanon, exam, his own) and when he taps them. */
+const ALI_VOTES: Vote[] = ["d", "a", "a"];
+const ALI_TAPS = [95, 128, 60];
+const aliChoices = (frame: number) => ALI_VOTES.map((v, i) => (frame >= ALI_TAPS[i] ? v : undefined));
 
 /** What five classmates tap, and when (frames). */
 const CLASSMATES: [number, Vote][][] = [
@@ -446,22 +625,22 @@ const CLASSMATES: [number, Vote][][] = [
     [222, "a"],
   ],
   [
-    [186, "a"],
+    [186, "s"],
     [206, "a"],
-    [236, "d"],
+    [236, "a"],
   ],
   [
-    [192, "s"],
+    [192, "d"],
     [214, "a"],
     [240, "a"],
   ],
   [
-    [180, "d"],
-    [226, "a"],
-    [246, "s"],
+    [180, "a"],
+    [226, "s"],
+    [246, "a"],
   ],
   [
-    [200, "a"],
+    [200, "d"],
     [218, "a"],
     [250, "a"],
   ],
@@ -470,34 +649,23 @@ const CLASSMATES: [number, Vote][][] = [
 export function Vote({ course }: SceneProps) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const ats = [95, 60, 128];
-  const sara: (Vote | undefined)[] = [frame >= ats[0] ? "d" : undefined, frame >= ats[1] ? "a" : undefined, frame >= ats[2] ? "a" : undefined];
-  const listIn = [useProgress(4, 16), useProgress(11, 16), useProgress(18, 16)];
+  const enter = [useProgress(4, 16), useProgress(11, 16), useProgress(18, 16)];
   const label = useProgress(200, 14);
   return (
     <>
-      <World shots={[{ at: 0, ...WIDE }, { at: 4, len: 26, ...phoneShot(395, 1.5) }, { at: 156, len: 30, ...WIDE }]}>
+      <World shots={[{ at: 0, ...WIDE }, { at: 4, len: 26, ...phoneShot(470, 1.4) }, { at: 156, len: 30, ...WIDE }]}>
         <Phone>
-          <SectionTitle>Questions from the class</SectionTitle>
-          <div className="space-y-3">
-            {VOTE_LIST.map((q, i) => (
-              <article
-                key={q}
-                className="space-y-3 rounded-[var(--radius-card)] bg-surface p-4"
-                style={{ opacity: listIn[i], transform: `translateX(${(1 - listIn[i]) * 90}px)` }}
-              >
-                <p className="text-[17px] leading-snug">{q}</p>
-                <VoteRow chosen={sara[i]} at={ats[i]} />
-              </article>
-            ))}
-          </div>
+          <ClassQuestions clock={voteClock(34 - Math.floor(frame / 30))}>
+            <VoteItems choices={aliChoices(frame)} ats={ALI_TAPS} enter={enter} />
+          </ClassQuestions>
         </Phone>
         {CLASSMATES.map((taps, m) => {
           const p = spring({ frame: frame - 160 - m * 5, fps, config: { damping: 15 } });
           return (
             <PhoneShell key={m} x={690 + m * 168} y={420 + (m % 2) * 24 + (1 - p) * 520} scale={0.34}>
-              <SectionTitle>Questions from the class</SectionTitle>
-              <VoteList choices={taps.map(([at, v]) => (frame >= at ? v : undefined))} ats={taps.map(([at]) => at)} />
+              <ClassQuestions clock={voteClock(34 - Math.floor(frame / 30))}>
+                <VoteItems choices={taps.map(([at, v]) => (frame >= at ? v : undefined))} ats={taps.map(([at]) => at)} />
+              </ClassQuestions>
             </PhoneShell>
           );
         })}
@@ -526,15 +694,15 @@ export function Vote({ course }: SceneProps) {
  * line, which gets its own noise. Only yes or no comes out.
  */
 const DECISIONS = [
-  { text: SARA_GENERIC[0], share: 0.72, noise: 0.05, lineNoise: 0.03, pass: true },
-  { text: OTHERS.kanon, share: 0.41, noise: -0.06, lineNoise: 0.04, pass: false },
-  { text: OTHERS.exam, share: 0.58, noise: -0.07, lineNoise: -0.03, pass: true },
+  { key: "ali", share: 0.72, noise: 0.05, lineNoise: 0.03, pass: true },
+  { key: "kanon", share: 0.41, noise: -0.06, lineNoise: 0.04, pass: false },
+  { key: "exam", share: 0.58, noise: -0.07, lineNoise: -0.03, pass: true },
 ] as const;
 
 /** The steps of one decision, in frames from the row's start (at speed 1). */
 const STEP = { noise: 60, line: 120, judge: 180 } as const;
-const ROW_TOP = 64;
-const ROW_GAP = 142;
+/** Where each row starts in the server box (Ali's has two lines of text). */
+const ROW_TOPS = [56, 222, 360];
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const signed = (x: number) => `${x < 0 ? "−" : "+"}${Math.round(Math.abs(x) * 100)}`;
 
@@ -590,15 +758,15 @@ function DecisionRow({
   return (
     <div
       className="absolute inset-x-10"
-      style={{ top: ROW_TOP + index * ROW_GAP - shift, opacity: shown * (1 - gone), transform: `translateX(${-gone * 80}px)` }}
+      style={{ top: ROW_TOPS[index] - shift, opacity: shown * (1 - gone), transform: `translateX(${-gone * 80}px)` }}
     >
-      <p className="truncate pr-[210px] text-[22px] leading-snug">{d.text}</p>
+      <Lines bullets={ROUND[d.key]} className="text-[20px] leading-snug" />
       <div className="mt-1 flex items-center gap-5">
-        <div className="relative h-[100px] flex-1">
+        <div className="relative h-[96px] flex-1">
           <BarLabel left={value} top={0} rolling={rolling(STEP.noise)} spin={spin(STEP.noise)} show={detailed && t >= 10}>
             {valueText}
           </BarLabel>
-          <div className="absolute inset-x-0 top-[34px] h-10 rounded-lg bg-raised">
+          <div className="absolute inset-x-0 top-[32px] h-10 rounded-lg bg-raised">
             <div className="absolute inset-y-0 left-0 overflow-hidden rounded-lg bg-star/80" style={{ width: `${value * 100}%` }}>
               <div className={`absolute inset-0 ${d.pass ? "bg-tag-praise" : "bg-tag-concern"}`} style={{ opacity: judged * 0.9 }} />
             </div>
@@ -616,7 +784,7 @@ function DecisionRow({
               style={{ left: `${line * 100}%`, boxShadow: "0 0 0 2px rgba(3,6,16,.85)" }}
             />
           </div>
-          <BarLabel left={line} top={80} rolling={rolling(STEP.line)} spin={spin(STEP.line)} show={detailed}>
+          <BarLabel left={line} top={76} rolling={rolling(STEP.line)} spin={spin(STEP.line)} show={detailed}>
             {lineText}
           </BarLabel>
         </div>
@@ -650,32 +818,47 @@ export function Decide({ joinUrl, course }: SceneProps) {
   const frame = useCurrentFrame();
   const projOut = interpolate(frame, [46, 66], [1, 0], clamp);
   const serverIn = useProgress(52, 20);
-  const lock = usePop(END_TAP + 6);
+  // The vote's clock carries on from the Vote chapter (0:34 → 0:26 there).
   const secs = Math.max(0, 25 - Math.floor(Math.min(frame, END_TAP) / 30));
+  const ended = frame >= END_TAP + 4;
   const gone = interpolate(frame, [COLLAPSE, COLLAPSE + 28], [0, 1], { ...clamp, easing: easeInOut });
   return (
     <>
       <World shots={[{ at: 0, ...WIDE }, { at: 2, len: 22, ...PROJ_SHOT }, { at: 60, len: 32, ...BAR_SHOT }, { at: 316, len: 26, ...rightShot(1.12) }, { at: 452, len: 26, ...WIDE }]}>
         <Phone>
-          <PhoneMoment icon={<Lock className="size-14" />} title="Voting closed" line="Nobody sees the counts." pop={lock} />
+          {ended ? (
+            <div className="space-y-6">
+              <ClassQuestions />
+              <AskBox button={checkButton()} />
+            </div>
+          ) : (
+            <ClassQuestions clock={voteClock(secs)}>
+              <VoteItems choices={aliChoices(Infinity)} />
+            </ClassQuestions>
+          )}
         </Phone>
         <Projector
           joinUrl={joinUrl}
           joined="~28 joined"
           stage="vote"
+          icon={<ProjRing left={secs / 90} label={voteClock(secs)} />}
           action={
-            <>
-              <ProjRing left={secs / 60} label={`0:${String(secs).padStart(2, "0")}`} />
-              <ProjButton quiet at={END_TAP}>
-                End vote now
-              </ProjButton>
-            </>
+            <ProjButton quiet at={END_TAP}>
+              <Square aria-hidden className="size-4 fill-current" /> {BOARD_TEXT.endVote}
+            </ProjButton>
           }
           style={{ opacity: projOut }}
         />
         <Server style={{ opacity: serverIn, transform: `scale(${0.94 + 0.06 * serverIn})` }}>
           {DECISIONS.map((d, i) => (
-            <DecisionRow key={d.text} d={d} index={i} {...ROWS[i]} gone={i === 1 ? gone : 0} shift={i === 2 ? gone * ROW_GAP : 0} />
+            <DecisionRow
+              key={d.key}
+              d={d}
+              index={i}
+              {...ROWS[i]}
+              gone={i === 1 ? gone : 0}
+              shift={i === 2 ? gone * (ROW_TOPS[2] - ROW_TOPS[1]) : 0}
+            />
           ))}
         </Server>
       </World>
@@ -699,32 +882,55 @@ export function Decide({ joinUrl, course }: SceneProps) {
 
 // ---------------------------------------------------------------- 7. On the screen
 
+/** The professor taps Next round: round 2 starts, and only new questions go in its vote. */
+const NEXT_TAP = 228;
+
 export function Screen({ joinUrl, course }: SceneProps) {
   const frame = useCurrentFrame();
   const projIn = useProgress(0, 18);
   const first = usePop(40);
   const second = usePop(76);
   const glow = interpolate(frame, [50, 80, 120], [0, 1, 0.35], clamp);
-  const list = useProgress(150, 16);
   const stepT = useProgress(14, 22);
+  const round2 = frame >= NEXT_TAP + 6;
+  const askT = useProgress(NEXT_TAP + 6, 20);
+  // On the phone, "New questions go in the next vote" lights up when round 2 starts.
+  const nextGlow = interpolate(frame, [NEXT_TAP + 14, NEXT_TAP + 30, 300, 330], [0, 1, 1, 0.6], clamp);
+  const shots = [
+    { at: 0, ...WIDE },
+    { at: 8, len: 30, s: 1.5, fx: 1190, fy: 600, sx: 1000, sy: 640 },
+    { at: 140, len: 30, ...WIDE },
+    { at: 196, len: 28, s: 1.4, fx: 1190, fy: 520, sx: 1000, sy: 620 },
+    { at: 266, len: 26, ...WIDE },
+  ];
   return (
     <>
-      <World shots={[{ at: 0, ...WIDE }, { at: 8, len: 30, s: 1.5, fx: 1190, fy: 600, sx: 1000, sy: 640 }, { at: 140, len: 30, ...WIDE }]}>
+      <World shots={shots}>
+        {round2 && (
+          <Projector
+            joinUrl={joinUrl}
+            joined="~28 joined"
+            round={2}
+            stage="ask"
+            stepT={askT}
+            action={startVote()}
+            items={[{ bullets: ROUND.ali }, { bullets: ROUND.exam }]}
+            listRound={1}
+          />
+        )}
         <Projector
           joinUrl={joinUrl}
           joined="~28 joined"
           stage="results"
           stepT={stepT}
-          sub="2 new questions on the screen."
           action={
-            <ProjButton>
-              <Play aria-hidden className="size-5" /> Next round
+            <ProjButton at={NEXT_TAP}>
+              {BOARD_TEXT.nextRound} <ArrowRight aria-hidden className="size-5" />
             </ProjButton>
           }
           items={[
             {
-              bullets: SARA_GENERIC,
-              fresh: true,
+              bullets: ROUND.ali,
               style: {
                 opacity: Math.min(1, first),
                 transform: `scale(${0.6 + 0.4 * first})`,
@@ -733,30 +939,23 @@ export function Screen({ joinUrl, course }: SceneProps) {
               },
             },
             {
-              bullets: [OTHERS.exam],
-              fresh: true,
+              bullets: ROUND.exam,
               style: { opacity: Math.min(1, second), transform: `scale(${0.6 + 0.4 * second})`, transformOrigin: "left center" },
             },
           ]}
-          style={{ opacity: projIn, transform: `scale(${0.94 + 0.06 * projIn})` }}
+          style={{ opacity: round2 ? 0 : projIn, transform: `scale(${0.94 + 0.06 * projIn})` }}
         />
         <Phone>
-          <SectionTitle>Questions from the class</SectionTitle>
-          <p className="text-lg text-fg-muted">None to vote on right now.</p>
-          <div className="mt-8" style={appear(list, 30)}>
-            <SectionTitle icon="screen">On the big screen</SectionTitle>
-            <div className="space-y-3">
-              <article className="rounded-[var(--radius-card)] bg-surface p-4">
-                {SARA_GENERIC.map((b) => (
-                  <p key={b} className="text-lg">
-                    {b}
-                  </p>
-                ))}
-              </article>
-              <article className="rounded-[var(--radius-card)] bg-surface p-4">
-                <p className="text-lg">{OTHERS.exam}</p>
-              </article>
-            </div>
+          {/* The same moment as the projector: both lists update together. */}
+          <div className="space-y-6">
+            <ClassQuestions glow={nextGlow} />
+            <AskBox button={checkButton()} />
+            <OnScreenList
+              items={[
+                { bullets: ROUND.ali, p: Math.min(1, first) },
+                { bullets: ROUND.exam, p: Math.min(1, second) },
+              ]}
+            />
           </div>
         </Phone>
       </World>
@@ -766,8 +965,148 @@ export function Screen({ joinUrl, course }: SceneProps) {
         beats={[
           { at: 0, title: "On the big *screen*", sub: "Only what the class approved." },
           { at: 140, title: "Not who *asked*", sub: "Not who voted. Not even the professor." },
+          { at: 230, title: "Then *round 2*", sub: "These stay up until the next vote starts." },
         ]}
-        course={course ? "No counts or percentages shown · budget 1 + 3 × 1 = 4 ≤ ε cap 5" : undefined}
+        course={course ? "No counts or percentages shown · each decision ε = 1, the session total shown to the host" : undefined}
+      />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- 8. Round 2
+
+/**
+ * Round 2's questions in the server box (index into ROUND2), and where the
+ * shuffle puts them. The first is the one kept back in round 1, already waiting.
+ */
+const R2_ARRIVE = [KEPT_Q, 0, 2];
+const R2_LIST = ROUND2.map((t) => [t]);
+const R2_START = 104;
+const R2_TAPS = [168, 188, 206];
+const R2_VOTES: Vote[] = ["a", "d", "a"];
+const R2_END = 246;
+const R2_NEXT = 336;
+
+/**
+ * The next round, on both sides: new questions wait unseen, the professor
+ * starts the vote (round 1's questions leave the screen), phones show only the
+ * new questions, one more is approved, and the professor can go on to the
+ * next round: there is no limit on rounds.
+ */
+export function Round2({ joinUrl, course }: SceneProps) {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const projOn = interpolate(frame, [30, 46, 136, 152], [1, 0, 0, 1], clamp);
+  const serverIn = interpolate(frame, [36, 52, 134, 150], [0, 1, 1, 0], clamp);
+  const shuffle = interpolate(frame, [R2_START + 4, R2_START + 20], [0, 1], { ...clamp, easing: easeInOut });
+  const voting = frame >= R2_START + 8 && frame < R2_END + 4;
+  const ended = frame >= R2_END + 4;
+  const secs = 90 - Math.floor(Math.max(0, frame - R2_START) / 30);
+  const third = usePop(R2_END + 12);
+  const stage: ProjStage = ended ? "results" : voting ? "vote" : "ask";
+  // Round 1's questions stay up while students ask; the vote clears the screen; then round 2's result.
+  const items = ended
+    ? [{ bullets: R2_LIST[2], style: { opacity: Math.min(1, third), transform: `scale(${0.6 + 0.4 * third})`, transformOrigin: "left center" } }]
+    : voting
+      ? []
+      : [{ bullets: ROUND.ali }, { bullets: ROUND.exam }];
+  return (
+    <>
+      <World
+        shots={[
+          { at: 0, ...WIDE },
+          { at: 30, len: 24, ...rightShot(1.12) },
+          { at: 140, len: 26, ...phoneShot(400, 1.4) },
+          { at: 228, len: 24, ...WIDE },
+        ]}
+      >
+        <Projector
+          joinUrl={joinUrl}
+          joined="~28 joined"
+          round={2}
+          stage={stage}
+          icon={stage === "vote" ? <ProjRing left={secs / 90} label={voteClock(secs)} /> : undefined}
+          action={
+            stage === "ask" ? (
+              startVote()
+            ) : stage === "vote" ? (
+              <ProjButton quiet at={R2_END}>
+                <Square aria-hidden className="size-4 fill-current" /> {BOARD_TEXT.endVote}
+              </ProjButton>
+            ) : (
+              <ProjButton at={R2_NEXT}>
+                {BOARD_TEXT.nextRound} <ArrowRight aria-hidden className="size-4" />
+              </ProjButton>
+            )
+          }
+          items={items}
+          listRound={ended ? 2 : 1}
+          style={{ opacity: projOn }}
+        />
+        <Phone>
+          {ended ? (
+            <div className="space-y-6">
+              <ClassQuestions />
+              <AskBox button={checkButton()} />
+              <OnScreenList items={[{ bullets: R2_LIST[2], p: Math.min(1, third) }]} />
+            </div>
+          ) : voting ? (
+            <ClassQuestions clock={voteClock(secs)}>
+              <VoteItems list={R2_LIST} choices={R2_VOTES.map((v, i) => (frame >= R2_TAPS[i] ? v : undefined))} ats={R2_TAPS} />
+            </ClassQuestions>
+          ) : (
+            <div className="space-y-6">
+              <ClassQuestions />
+              <AskBox button={checkButton()} />
+              <OnScreenList
+                items={[
+                  { bullets: ROUND.ali, p: 1 },
+                  { bullets: ROUND.exam, p: 1 },
+                ]}
+              />
+            </div>
+          )}
+        </Phone>
+        <Server style={{ opacity: serverIn, transform: `scale(${0.94 + 0.06 * serverIn})` }}>
+          <StartVote at={R2_START} />
+          {R2_ARRIVE.map((qi, i) => {
+            const waiting = i === 0; // already there from round 1, in the same spot
+            const a = waiting ? KEPT_SLOT : SLOT(i - 1);
+            const b = SLOT(qi);
+            const arrive = waiting ? 0 : 58 + (i - 1) * 16;
+            const p = waiting ? 1 : spring({ frame: frame - arrive, fps, config: { damping: 14 } });
+            const out = interpolate(frame, [R2_START + 22 + qi * 4, R2_START + 40 + qi * 4], [0, 1], { ...clamp, easing: (t) => t * t });
+            return (
+              <div
+                key={qi}
+                className={`absolute w-[380px] rounded-[var(--radius-card)] border-2 bg-surface p-5 text-[20px] leading-snug shadow-xl ${
+                  waiting && shuffle < 0.5 ? "border-dashed border-line-strong" : "border-transparent"
+                }`}
+                style={{
+                  left: a.x + (b.x - a.x) * shuffle + out * 1000,
+                  top: a.y + (b.y - a.y) * shuffle - Math.sin(shuffle * Math.PI) * 50 * (i % 2 ? 1 : -1) + (1 - p) * -110,
+                  opacity: (frame >= arrive ? Math.min(1, p * 2) : 0) * (1 - out),
+                  rotate: `${(1 - Math.min(1, p)) * (i % 2 ? 10 : -10)}deg`,
+                }}
+              >
+                {waiting && <KeptTag p={1 - shuffle}>Kept from round 1</KeptTag>}
+                {ROUND2[qi]}
+              </div>
+            );
+          })}
+        </Server>
+      </World>
+      <Headline
+        n={8}
+        name="Round 2"
+        beats={[
+          { at: 0, title: "Round 2: the *same steps*", sub: "Round 1's approved questions stay up while students ask." },
+          { at: 40, title: "The kept one is *still here*", sub: "New questions join it. Shuffled together, unseen." },
+          { at: 140, title: "Vote on *new* ones only", sub: "The vote clears the screen: round 1's questions are deleted." },
+          { at: 236, title: "One more *approved*", sub: "The other two are deleted, unseen." },
+          { at: R2_NEXT - 6, title: "As many *rounds* as you like", sub: "You choose how many questions go on the screen each round." },
+        ]}
+        course={course ? "Each decision ε = 1 · the host sees the total · no cap: a new session would reset it anyway" : undefined}
       />
     </>
   );

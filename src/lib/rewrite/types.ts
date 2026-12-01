@@ -37,6 +37,8 @@ export type Preview = z.infer<typeof PreviewSchema>;
 export interface PoolItem {
   bullets: string[];
   tag: Tag;
+  /** Server only, never shown: how many asked it, once similar questions are merged (1 if absent). */
+  askers?: number;
 }
 
 export class RewriteError extends Error {

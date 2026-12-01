@@ -4,7 +4,7 @@
  * is kept in ./classic.)
  */
 import { AbsoluteFill, Sequence, useCurrentFrame } from "remotion";
-import { Ask, Decide, End, Join, Mix, Reword, type SceneProps, Screen, Vote } from "./scenes";
+import { Ask, Decide, End, Join, Mix, Reword, Round2, type SceneProps, Screen, Vote } from "./scenes";
 import { type ChapterId, TIMELINE } from "./timeline";
 
 const SCENES: Record<ChapterId, (p: SceneProps) => React.ReactNode> = {
@@ -15,11 +15,12 @@ const SCENES: Record<ChapterId, (p: SceneProps) => React.ReactNode> = {
   vote: Vote,
   decide: Decide,
   screen: Screen,
+  round2: Round2,
   end: End,
 };
 
 /** Two soft glows that drift, over a faint dot grid. */
-function Backdrop() {
+export function Backdrop() {
   const f = useCurrentFrame();
   const a = { x: 28 + 10 * Math.sin(f / 90), y: 30 + 8 * Math.cos(f / 110) };
   const b = { x: 76 + 8 * Math.cos(f / 100), y: 72 + 10 * Math.sin(f / 80) };

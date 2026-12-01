@@ -95,7 +95,9 @@ export default function DemoPlayer({ course = false, buttons = "chapters", onFra
                 <p className="font-heading text-xl font-extrabold sm:text-5xl">How HamsRound works</p>
                 <span className="inline-flex items-center gap-2 rounded-[var(--radius-button)] bg-accent px-3 py-2 font-heading text-sm font-bold text-on-accent sm:px-6 sm:py-3 sm:text-lg">
                   <Play aria-hidden className="size-4 sm:size-5" /> Play the demo
-                  <span className="hidden font-normal sm:inline">(1 min, no sound)</span>
+                  <span className="hidden font-normal sm:inline">
+                    ({Math.floor(DURATION / FPS / 60)}:{String(Math.round(DURATION / FPS) % 60).padStart(2, "0")}, no sound)
+                  </span>
                 </span>
               </div>
             ) : null

@@ -22,17 +22,19 @@ export const CONFIG = {
    */
   k: 5,
   /**
-   * Privacy budget per session (sequential composition: the ε values add up).
-   * 1.0 for "~N joined" + 3 approvals × 1.0 = 4.0 ≤ 5.0. Approved questions are
-   * shown without a number, so nothing else is spent.
+   * Privacy loss (sequential composition: the ε values add up). Every approval
+   * decision is ε-DP on its own. The session's total, 1.0 for "~N joined" +
+   * 1.0 per approved question, is shown in the host menu. There is no cap per
+   * session: the host could reset it by starting a new session, and a cap
+   * across sessions would need linking students between sessions, which would
+   * break unlinkability. Approved questions are shown without a number, so
+   * nothing else is spent.
    */
   epsilon: {
     /** Class Gate (F21): one Sparse Vector run per approved question. */
     gateDecision: 1.0,
     /** Once per session: the "~N joined" counter (parallel composition over windows). */
     joined: 1.0,
-    /** Hard cap per session. */
-    cap: 5.0,
   },
   /**
    * "~N joined" is released over geometrically growing windows (20 s, 40 s,
@@ -41,19 +43,30 @@ export const CONFIG = {
    */
   joinedWindows: { firstSec: 20, count: 9 },
   /**
-   * How questions leave the pool (lecture 13: threshold / batch mix). The
-   * professor starts each vote; all waiting questions go out together, in a
-   * secret random order, and only if at least b are waiting.
+   * How questions leave the pool (lecture 13: threshold pool mix). The
+   * professor starts each vote; the waiting questions go out together, in a
+   * secret random order, and only if at least b are waiting. Each one is kept
+   * back for the next vote with probability `keep` (at least b still go out),
+   * so a question in a vote may have been written in an earlier round.
+   * keep = 0.25 is chosen from this project's simulation (eval/results/mix-entropy.md,
+   * "Choosing the keep-back"): in a normal class of 40 almost every vote then mixes
+   * rounds (about 97%, vs about 60% with no keep-back) for 1–2 minutes more waiting;
+   * higher values add little mixing, but more waiting and more questions never voted on.
    */
-  mix: { b: 3 },
+  mix: { b: 3, keep: 0.25 },
   /** F21 Class Gate (docs/features/class-gate.md). */
   gate: {
     /** Share of VOTERS that must agree by default (owner's decision 1 and 4). */
     questionTau: 0.5,
     /** What the host can choose: about half, or about a third (so a confused minority is heard). */
     agreeShares: [0.5, 0.3] as const,
-    /** At most 3 approved questions per session. */
-    maxApprovals: 3,
+    /**
+     * Questions on the screen per round: the host's choice (default 5). If the
+     * class approves more, a random set is shown and the rest wait for the next
+     * round, so the screen stays easy to follow.
+     */
+    perRoundChoices: [3, 5, 8] as const,
+    perRound: 5,
     /** How long a vote lasts unless the professor ends it early. */
     voteWindowSec: intEnv("HUSHROUND_GATE_VOTE_SEC", 90),
     /** Questions a device may add per round, and limits on what is waiting / in one vote. */

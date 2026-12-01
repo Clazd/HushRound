@@ -8,13 +8,14 @@
  */
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, Flag, House, KeyRound, Lock, Megaphone, MessageCircleQuestion, Play, Power, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, House, KeyRound, Lock, Megaphone, MessageCircleQuestion, Play, Power, Send, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import { LogoMark } from "@/components/Logo";
 import { CommentBox, FlagBanner, formatClock, HomeLink, JoinedCounter, PrimaryButton, PrivacyCheckCard, QRPanel, SecondaryButton, ProjectorStage } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import type { HostView, RewriteResponse, StudentView } from "@/lib/client/types";
 import type { HostAction } from "@/lib/session/service";
 import { CONFIG } from "@/lib/config";
+import { BOARD_TEXT, PHONE_TEXT } from "@/lib/copy";
 
 type Headers = () => Record<string, string>;
 type Vote = "a" | "d" | "s";
@@ -51,8 +52,15 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
   const [draft, setDraft] = useState("");
   const [stage, setStage] = useState<"write" | "checking" | "check" | "sending">("write");
   const [check, setCheck] = useState<RewriteResponse | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  /** Phrases the student replaced with a generic version, shown as done. */
+  const [replaced, setReplaced] = useState<string[]>([]);
+  const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Once the vote starts the question has gone out with the others, so "Sent" is done.
+  useEffect(() => {
+    if (g.phase === "vote") setSent(false);
+  }, [g.phase]);
 
   async function castVote(item: string, v: Vote) {
     setMine((m) => ({ ...m, [item]: v }));
@@ -63,7 +71,8 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
 
   async function runCheck() {
     setError(null);
-    setNotice(null);
+    setSent(false);
+    setReplaced([]);
     setStage("checking");
     const res = await api<RewriteResponse>(`/api/sessions/${id}/gate`, { method: "POST", headers: headers(), body: { action: "check", text: draft } });
     if (res.ok) {
@@ -84,8 +93,10 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
       headers: headers(),
       body: { preview: check.preview, previewSig: check.previewSig, flagIndex },
     });
-    if (res.ok) setCheck(res.data);
-    else setError(res.error);
+    if (res.ok) {
+      setReplaced((r) => [...r, check.preview.flags[flagIndex].phrase]);
+      setCheck(res.data);
+    } else setError(res.error);
   }
 
   async function send() {
@@ -100,7 +111,8 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
     if (res.ok) {
       setDraft("");
       setCheck(null);
-      setNotice("Sent. It waits with the other questions and goes to the class with them when the professor starts the next vote.");
+      setReplaced([]);
+      setSent(true);
     } else setError(res.error);
   }
 
@@ -115,32 +127,22 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
   }
 
   const share = g.agreeShare >= 0.5 ? "about half" : "about a third of";
-  if (g.limitReached) {
-    return (
-      <div className="space-y-8" data-testid="gate">
-        <p role="status" className="rounded-[var(--radius-input)] border-l-4 border-accent bg-surface p-4" data-testid="gate-limit">
-          The big screen is full for this session, so no new questions can be asked. A new session is needed for more.
-        </p>
-        <OnScreen approved={g.approved} />
-      </div>
-    );
-  }
 
   const questions = g.open;
   return (
     <div className="space-y-8" data-testid="gate">
       <section className="space-y-3" aria-labelledby="class-questions">
         <h2 id="class-questions" className="flex items-center gap-2 font-heading text-xl font-bold">
-          <MessageCircleQuestion aria-hidden className="size-5" /> Questions from the class
+          <MessageCircleQuestion aria-hidden className="size-5" /> {PHONE_TEXT.questions}
         </h2>
         {g.phase === "vote" && g.voteEndsAt && (
           <p className="tabular text-fg-muted" data-testid="vote-clock">
-            Vote now: {formatClock(g.voteEndsAt - now)} left
+            {PHONE_TEXT.voteClock(formatClock(g.voteEndsAt - now))}
           </p>
         )}
         {questions.length === 0 ? (
           <p className="text-fg-muted" data-testid="no-questions">
-            No vote right now. The professor starts one when the class has asked.
+            {PHONE_TEXT.noVote}
           </p>
         ) : (
           questions.map((q) => (
@@ -155,7 +157,7 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
           ))
         )}
         <p className="text-xs text-fg-muted" data-testid="gate-rule">
-          If {share} the voters agree, it goes on the big screen. Otherwise it is deleted and nobody else sees it.
+          {PHONE_TEXT.rule(share)}
         </p>
       </section>
 
@@ -167,7 +169,7 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
         <section className="space-y-3" aria-label="Ask a question">
           {stage === "check" && check ? (
             <div className="space-y-4" data-testid="gate-check">
-              <h3 className="font-heading text-lg font-bold">Check your question</h3>
+              <h3 className="font-heading text-lg font-bold">{PHONE_TEXT.checkTitle}</h3>
               <PrivacyCheckCard original={draft} bullets={check.preview.bullets} />
               {check.preview.flags.map((f, i) =>
                 f.kind === "quasi" ? (
@@ -176,36 +178,32 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
                   <FlagBanner key={i} phrase={f.phrase} reason={f.reason} removed />
                 ),
               )}
+              {replaced.map((p) => (
+                <FlagBanner key={p} phrase={p} reason={PHONE_TEXT.replaced} removed />
+              ))}
               <div className="grid grid-cols-2 gap-3">
                 <PrimaryButton onClick={send} data-testid="gate-send">
-                  Send to the pool
+                  <Send aria-hidden className="size-5" /> {PHONE_TEXT.send}
                 </PrimaryButton>
                 <SecondaryButton onClick={() => setStage("write")}>Edit</SecondaryButton>
               </div>
-              <p className="text-xs text-fg-muted">
-                Questions wait and go to the class together when the professor starts a vote, so nobody can tell which one is yours. A vote needs at
-                least {CONFIG.mix.b} questions, so yours never goes out alone.
-              </p>
+              <p className="text-xs text-fg-muted">{PHONE_TEXT.sendNote}</p>
             </div>
           ) : (
             <>
-              <CommentBox label="Ask a question" value={draft} onChange={setDraft} maxLength={CONFIG.maxInputChars} />
+              <CommentBox label={PHONE_TEXT.ask} value={draft} onChange={setDraft} maxLength={CONFIG.maxInputChars} />
               <PrimaryButton full onClick={runCheck} disabled={!draft.trim() || stage !== "write"} data-testid="gate-check-privacy">
-                {stage === "checking" ? "Checking privacy…" : stage === "sending" ? "Sending…" : "Check privacy"}
+                {stage === "checking" ? PHONE_TEXT.checking : stage === "sending" ? "Sending…" : PHONE_TEXT.checkPrivacy}
               </PrimaryButton>
             </>
           )}
-          {notice && (
-            <p role="status" className="text-fg-muted" data-testid="gate-waiting">
-              {notice}
-            </p>
-          )}
+          {sent && stage === "write" && <SentCard />}
           {error && (
             <p role="alert" className="text-tag-concern" data-testid="gate-error">
               {error}
             </p>
           )}
-          <p className="text-xs text-fg-muted">Your words are reworded so your writing style stays private.</p>
+          <p className="text-xs text-fg-muted">{PHONE_TEXT.footnote}</p>
         </section>
       )}
 
@@ -214,15 +212,27 @@ export function GateStudent({ id, view, headers, now }: { id: string; view: Stud
   );
 }
 
-/** The same list the big screen shows, so students can see what passed without looking up. */
+/** After Send: the question waits for the next vote. */
+function SentCard() {
+  return (
+    <div role="status" className="flex items-start gap-3 rounded-[var(--radius-card)] border-2 border-accent bg-surface p-4" data-testid="gate-waiting">
+      <Send aria-hidden className="mt-0.5 size-5 shrink-0 text-accent-text" />
+      <p>
+        <b className="font-heading">Sent.</b> {PHONE_TEXT.sent}
+      </p>
+    </div>
+  );
+}
+
+/** The same list, in the same order, as the big screen, so students can see what passed without looking up. */
 function OnScreen({ approved }: { approved: StudentView["gate"]["approved"] }) {
   if (approved.length === 0) return null;
   return (
     <section className="space-y-3" aria-labelledby="on-screen" data-testid="on-screen">
       <h2 id="on-screen" className="flex items-center gap-2 font-heading text-xl font-bold">
-        <Megaphone aria-hidden className="size-5" /> On the big screen
+        <Megaphone aria-hidden className="size-5" /> {PHONE_TEXT.onScreen}
       </h2>
-      {[...approved].reverse().map((a) => (
+      {approved.map((a) => (
         <article key={a.id} className="rounded-[var(--radius-card)] bg-surface p-4">
           {a.bullets.map((b, i) => (
             <p key={i}>{b}</p>
@@ -235,7 +245,7 @@ function OnScreen({ approved }: { approved: StudentView["gate"]["approved"] }) {
 
 // ---------------------------------------------------------------- projector
 
-type Stage = "ask" | "vote" | "results" | "full" | "ended";
+type Stage = "ask" | "vote" | "results" | "ended";
 type Action = HostAction["action"];
 
 /** How long the round's results stay as step 3 before the next round shows (unless the professor moves on). */
@@ -296,10 +306,10 @@ export function GateBoard({
 }) {
   const g = view.gate;
   const [result, dismiss] = useRoundResult(g);
-  const stage: Stage = g.ended ? "ended" : result ? "results" : g.limitReached ? "full" : g.phase === "vote" ? "vote" : "ask";
+  const stage: Stage = g.ended ? "ended" : result ? "results" : g.phase === "vote" ? "vote" : "ask";
   // While joining is closed there is no code at all, so the QR column goes away.
   const qr = view.joinOpen && view.joinCode && !g.ended ? <QRPanel url={joinUrl} code={view.joinCode} /> : null;
-  const live = !g.ended && !g.limitReached;
+  const live = !g.ended;
 
   return (
     <>
@@ -335,7 +345,7 @@ export function GateBoard({
 
         <NowCard stage={stage} view={view} now={now} busy={busy} error={error} result={result} onAction={onAction} onNext={dismiss} />
 
-        <Slots approved={g.approved} max={g.maxApprovals} newIds={result?.newIds ?? []} />
+        <OnScreenList approved={g.approved} round={g.round - 1} />
 
         {!g.ended && (
           <footer className={`flex flex-wrap items-center gap-x-[2vmin] gap-y-2 rounded-[var(--radius-card)] bg-surface px-[1.6vmin] py-[1vmin] elevated ${T_SMALL}`} aria-label="Session controls">
@@ -383,7 +393,7 @@ function Backdrop() {
 /** Ask → Vote → On screen, with the current step lit. */
 function StageBar({ stage }: { stage: Stage }) {
   const at = stage === "ask" ? 0 : stage === "vote" ? 1 : 2;
-  const allDone = stage === "full" || stage === "ended";
+  const allDone = stage === "ended";
   return (
     <ol className="flex items-center gap-[1.2vmin]" aria-label="Round stages" data-testid="stage-bar">
       {STEPS.map((s, i) => {
@@ -440,20 +450,9 @@ function NowCard({
   const g = view.gate;
   const n = result?.newIds.length ?? 0;
   const copy: Record<Stage, { title: string; sub: string }> = {
-    ask: g.askClosed
-      ? { title: "New questions stopped", sub: "Start a vote to go through the questions already asked." }
-      : {
-          title: "Students are asking",
-          sub: `Questions wait here, unseen. Start the vote when you want them. It needs at least ${CONFIG.mix.b}, so nobody's question goes out alone.`,
-        },
-    vote: { title: "The class is voting", sub: "Every phone shows the same questions. No counts, live or after, so nobody can tell who agreed." },
-    results: {
-      title: `Round ${result?.round ?? g.round - 1} results`,
-      sub:
-        (n > 0 ? `${n} new question${n === 1 ? "" : "s"} on the screen. ` : "No question had enough agreement this time. ") +
-        (g.limitReached ? "The screen is now full." : "Everything else was deleted, unseen."),
-    },
-    full: { title: "The screen is full", sub: `${g.maxApprovals} questions approved. Start a new session for more.` },
+    ask: g.askClosed ? BOARD_TEXT.askClosed : BOARD_TEXT.ask,
+    vote: BOARD_TEXT.vote,
+    results: { title: BOARD_TEXT.resultsTitle(result?.round ?? g.round - 1), sub: BOARD_TEXT.resultsSub(n, g.more) },
     ended: { title: "Session ended", sub: "Everything the class didn't approve was deleted." },
   };
   const { title, sub } = copy[stage];
@@ -472,8 +471,6 @@ function NowCard({
           )
         ) : stage === "results" ? (
           <Sparkles aria-hidden className="size-1/2" />
-        ) : stage === "full" ? (
-          <Flag aria-hidden className="size-1/2" />
         ) : (
           <Check aria-hidden className="size-1/2" />
         )}
@@ -483,15 +480,15 @@ function NowCard({
   const action =
     stage === "ask" ? (
       <button type="button" className={CTA} onClick={() => onAction("start-vote")} disabled={busy} data-testid="start-vote">
-        <Play aria-hidden className="size-[1em] fill-current" /> Start vote
+        <Play aria-hidden className="size-[1em] fill-current" /> {BOARD_TEXT.startVote}
       </button>
     ) : stage === "vote" ? (
       <button type="button" className={CTA_QUIET} onClick={() => onAction("end-vote")} disabled={busy} data-testid="end-vote">
-        <Square aria-hidden className="size-[0.9em] fill-current" /> End vote now
+        <Square aria-hidden className="size-[0.9em] fill-current" /> {BOARD_TEXT.endVote}
       </button>
-    ) : stage === "results" && !g.limitReached ? (
+    ) : stage === "results" ? (
       <button type="button" className={CTA} onClick={onNext} data-testid="next-round">
-        Next round <ArrowRight aria-hidden className="size-[1em]" />
+        {BOARD_TEXT.nextRound} <ArrowRight aria-hidden className="size-[1em]" />
       </button>
     ) : null;
 
@@ -557,55 +554,37 @@ function VoteRing({ left, total }: { left: number; total: number }) {
   );
 }
 
-/** The session's places on the big screen: approved questions fill them in order. */
-function Slots({ approved, max, newIds }: { approved: HostView["gate"]["approved"]; max: number; newIds: string[] }) {
-  const count = Math.max(max, approved.length);
+/**
+ * The last vote's approved questions, the only ones on the screen. They leave
+ * (and are deleted) when the next vote starts, so the list never has gaps.
+ */
+function OnScreenList({ approved, round }: { approved: HostView["gate"]["approved"]; round: number }) {
+  if (approved.length === 0) return <div className="flex-1" aria-hidden />;
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-[1.2vmin]" aria-labelledby="on-screen-title">
       <h2 id="on-screen-title" className={`flex items-center gap-2 font-heading font-bold ${T_BODY}`}>
-        <Megaphone aria-hidden className="size-[1.1em] text-accent-text" /> Approved by the class
-        <span className="ml-auto tabular font-semibold text-fg-muted" data-testid="slot-count">
-          {approved.length} / {max}
-        </span>
+        <Megaphone aria-hidden className="size-[1.1em] text-accent-text" /> {BOARD_TEXT.onScreen(round)}
       </h2>
-      <ol className="grid min-h-0 flex-1 gap-[1.2vmin]" style={{ gridTemplateRows: `repeat(${count}, minmax(0, 1fr))` }} data-testid="gate-approved">
-        {Array.from({ length: count }, (_, i) => {
-          const a = approved[i];
-          if (!a) {
-            return (
-              <li
-                key={`empty-${i}`}
-                className={`flex items-center gap-[1.6vmin] rounded-[var(--radius-card)] border-2 border-dashed border-line-strong/70 px-[2vmin] text-fg-muted ${T_BODY}`}
-                data-testid={i === approved.length ? "gate-empty" : undefined}
-              >
-                <span className="grid size-[1.8em] place-items-center rounded-full border-2 border-dashed border-line-strong/70 font-heading font-bold tabular">{i + 1}</span>
-                {i === approved.length ? "Waiting for the class to approve a question" : ""}
-              </li>
-            );
-          }
-          const fresh = newIds.includes(a.id);
-          return (
-            <li
-              key={a.id}
-              className={`relative flex min-h-0 items-start gap-[1.6vmin] overflow-hidden rounded-[var(--radius-card)] bg-surface px-[2vmin] py-[1.4vmin] shadow-md elevated ${fresh ? "anim-pop ring-4 ring-tag-praise/50" : ""}`}
-              data-testid="approved-item"
-            >
-              <span aria-hidden className="absolute inset-y-0 left-0 w-[0.8vmin] bg-accent" />
-              <span className="mt-[0.2em] grid size-[clamp(1.8rem,4.6vmin,3rem)] shrink-0 place-items-center rounded-full bg-accent font-heading font-bold text-on-accent tabular text-[clamp(1rem,2.4vmin,1.5rem)]">
-                {i + 1}
-              </span>
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                {a.bullets.map((b, j) => (
-                  <p key={j} className="text-[clamp(1.15rem,3.2vmin,2.1rem)] font-medium leading-snug">
-                    {b}
-                  </p>
-                ))}
-                <p className={`mt-1 tabular text-fg-muted ${T_SMALL}`}>{new Date(a.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</p>
-              </div>
-              {fresh && <span className={`shrink-0 rounded-full bg-tag-praise px-3 py-0.5 font-bold text-white ${T_SMALL}`}>New</span>}
-            </li>
-          );
-        })}
+      <ol className="grid min-h-0 flex-1 gap-[1.2vmin]" style={{ gridTemplateRows: `repeat(${Math.max(3, approved.length)}, minmax(0, 1fr))` }} data-testid="gate-approved">
+        {approved.map((a, i) => (
+          <li
+            key={a.id}
+            className="anim-pop relative flex min-h-0 items-start gap-[1.6vmin] overflow-hidden rounded-[var(--radius-card)] bg-surface px-[2vmin] py-[1.4vmin] shadow-md elevated"
+            data-testid="approved-item"
+          >
+            <span aria-hidden className="absolute inset-y-0 left-0 w-[0.8vmin] bg-accent" />
+            <span className="mt-[0.2em] grid size-[clamp(1.8rem,4.6vmin,3rem)] shrink-0 place-items-center rounded-full bg-accent font-heading font-bold text-on-accent tabular text-[clamp(1rem,2.4vmin,1.5rem)]">
+              {i + 1}
+            </span>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {a.bullets.map((b, j) => (
+                <p key={j} className="text-[clamp(1.15rem,3.2vmin,2.1rem)] font-medium leading-snug">
+                  {b}
+                </p>
+              ))}
+            </div>
+          </li>
+        ))}
       </ol>
     </section>
   );

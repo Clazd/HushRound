@@ -7,9 +7,11 @@
  *   flags, insult filter) and, once approved by its author, into a pool as
  *   `{bullets}` only. Nothing is shown anywhere, and nobody (not even the
  *   professor) sees how many are waiting.
- * - Vote: the professor taps Start vote. Everything in the pool goes out as
- *   ONE batch in a secret random order (threshold mix, src/lib/mix/pool.ts):
- *   only if at least b = 3 are waiting, so a question never goes out alone.
+ * - Vote: the professor taps Start vote. The pool goes out as ONE batch in a
+ *   secret random order (threshold pool mix, src/lib/mix/pool.ts): only if at
+ *   least b = 3 are waiting, so a question never goes out alone; a random few
+ *   are kept back for the next vote. The previous round's approved questions
+ *   leave the screen and are deleted.
  *   Every phone sees the same list and can Agree / Disagree / Skip, one vote
  *   per device, changeable. Questions asked during a vote wait for the next round.
  * - Results: when the vote time ends (or the professor taps End vote), each
@@ -18,17 +20,19 @@
  *   both the "enough agree" and the "at least k voted" rules are inside one
  *   noisy test and the decision is ε-DP. Only approved items reach the
  *   professor's screen, as text only (no count, no percentage: every question
- *   shown there was approved, and a number would spend more ε). At most 3 per
- *   session.
+ *   shown there was approved, and a number would spend more ε). At most 3
+ *   approvals per session: each one spends ε, whatever is on the screen.
  * - Forget: every other question is deleted with its votes; approved ones keep
- *   only text + released percent. Then the next round collects again.
+ *   only their text and time, until the next vote starts. Then the next round
+ *   collects again.
  * - Stop questions: the professor can refuse new questions, so the next votes
  *   only finish the ones already waiting (still at least b per vote).
  */
 import { CONFIG } from "../config";
 import { randomId } from "../crypto/random";
 import { selectBatch } from "../mix/pool";
-import { remaining, trySpend } from "../privacy/budget";
+import { groupQuestions } from "../rewrite/merge";
+import { spend } from "../privacy/budget";
 import { secureShuffle } from "../privacy/shuffle";
 import { aboveThreshold, startRun } from "../privacy/svt";
 import type { PoolItem } from "../rewrite/types";
@@ -54,8 +58,9 @@ export function newGateState(): GateState {
     pooled: 0,
     open: [],
     approved: [],
+    approvals: 0,
+    queue: [],
     run: null,
-    limitReached: false,
     askClosed: false,
     ended: false,
   };
@@ -86,46 +91,48 @@ export function setGateNoise(fn: ((scale: number) => number) | null) {
   svtNoise = fn ?? undefined;
 }
 
-/**
- * Reserve the next Sparse Vector run. Its ε is spent NOW (a run that never
- * says yes still used it). Refused when the next approval and its percent
- * would not fit, or the 5-approval limit is reached.
- */
-function openRun(doc: SessionDoc): boolean {
-  const g = doc.gate;
-  if (g.approved.length >= CONFIG.gate.maxApprovals) return false;
-  const eps = CONFIG.epsilon.gateDecision;
-  if (remaining(doc.budget) + 1e-9 < eps) return false;
-  trySpend(doc.budget, eps);
-  g.run = startRun(eps, 1, svtNoise);
-  return true;
+/** Approvals so far in the session (sessions made before the count existed: what is on the screen). */
+export const approvalsUsed = (g: GateState) => g.approvals ?? g.approved.length;
+
+let poolKeep: number = CONFIG.mix.keep;
+/** Tests only: change the pool mix's keep-back probability (null restores it). */
+export function setPoolKeep(p: number | null) {
+  poolKeep = p ?? CONFIG.mix.keep;
 }
 
-async function approve(store: Store, doc: SessionDoc, item: GateItem, now: number) {
+/** Start the next Sparse Vector run. Its ε is spent NOW (a run that never says yes still used it). */
+function openRun(doc: SessionDoc): void {
+  const eps = CONFIG.epsilon.gateDecision;
+  spend(doc.budget, eps);
+  doc.gate.run = startRun(eps, 1, svtNoise);
+}
+
+async function approve(store: Store, doc: SessionDoc, item: GateItem, now: number): Promise<GateApproved> {
   const g = doc.gate;
-  // Only the text and the time: no count or percentage leaves the vote.
-  const a: GateApproved = { id: randomId(12), bullets: item.bullets, at: now };
-  g.approved.push(a);
+  g.approvals = approvalsUsed(g) + 1;
   g.run = null;
   // Its votes are deleted and it leaves the vote list.
   await store.del(K.gateVotes(doc.id, item.id));
   g.open = g.open.filter((q) => q.id !== item.id);
-  if (g.approved.length >= CONFIG.gate.maxApprovals) g.limitReached = true;
+  // Only the text and the time: no count or percentage leaves the vote.
+  return { id: randomId(12), bullets: item.bullets, at: now };
 }
 
-/** The one decision for each item whose window just ended. */
-async function decide(store: Store, doc: SessionDoc, items: GateItem[], now: number): Promise<void> {
-  const g = doc.gate;
+/** The one decision for each item whose window just ended. Returns the approved ones. */
+async function decide(store: Store, doc: SessionDoc, items: GateItem[], now: number): Promise<GateApproved[]> {
+  const out: GateApproved[] = [];
   for (const item of secureShuffle(items)) {
-    if (g.limitReached) return;
     const counts = await tally(store, doc, item.id);
-    if (!g.run && !openRun(doc)) {
-      g.limitReached = true;
-      return;
-    }
+    if (!doc.gate.run) openRun(doc);
     // No check on the true counts here: "at least k voted" is inside the noisy query.
-    if (aboveThreshold(g.run!, approvalQuery(counts.agree, counts.voters, item.tau), 1, svtNoise)) await approve(store, doc, item, now);
+    if (aboveThreshold(doc.gate.run!, approvalQuery(counts.agree, counts.voters, item.tau), 1, svtNoise)) out.push(await approve(store, doc, item, now));
   }
+  return out;
+}
+
+/** Questions on the screen per round: the host's choice. */
+export function perRound(doc: SessionDoc): number {
+  return doc.settings.perRound ?? CONFIG.gate.perRound;
 }
 
 /** Share of voters that must agree: the host's choice, half by default. */
@@ -147,18 +154,20 @@ export async function advanceGate(store: Store, doc: SessionDoc, now: number): P
 }
 
 /**
- * Professor: Start vote. The whole pool goes out as one batch in a secret
- * random order, if at least b questions are waiting. Refused otherwise, without
- * saying how many are waiting.
+ * Professor: Start vote. The waiting questions go out as one batch in a secret
+ * random order, if at least b are waiting; each is kept back for the next vote
+ * with probability CONFIG.mix.keep (pool mix), except once new questions are
+ * stopped. Refused below b, without saying how many are waiting.
  */
-export async function startVote(store: Store, doc: SessionDoc, now: number): Promise<void> {
+export async function startVote(store: Store, doc: SessionDoc, now: number, merge: MergePlan = NO_MERGE): Promise<void> {
   const g = doc.gate;
   if (g.ended) throw new GateError("This session has ended", 409);
-  if (g.limitReached) throw new GateError("The screen is full for this session. Start a new session for more.", 409);
   if (g.phase === "vote") throw new GateError("The class is already voting", 409);
   const entries = await store.hgetall(K.gatePool(doc.id));
+  await applyMerge(store, doc, entries, merge);
   const fields = Object.keys(entries);
-  const out = selectBatch(fields, CONFIG.gate.maxOpen);
+  // Once new questions are stopped, nothing is kept back: the last ones still get their vote.
+  const out = selectBatch(fields, CONFIG.gate.maxOpen, g.askClosed ? 0 : poolKeep, undefined, (f) => askersOf(entries[f]));
   if (out.length === 0) {
     // Same information either way: fewer than b are waiting. Never how many.
     throw new GateError(
@@ -175,9 +184,62 @@ export async function startVote(store: Store, doc: SessionDoc, now: number): Pro
     g.open.push({ id: randomId(12), bullets: item.bullets, tau, endsAt });
   }
   await store.hdel(K.gatePool(doc.id), ...out);
+  // A new round: the last round's questions leave the screen and are deleted.
+  g.approved = [];
   g.pooled = fields.length - out.length;
   g.phase = "vote";
   g.voteEndsAt = endsAt;
+}
+
+/** Which pool entries (by key) to combine, the first of each group kept as the card, and which to drop. */
+export interface MergePlan {
+  groups: string[][];
+  drop: string[];
+}
+const NO_MERGE: MergePlan = { groups: [], drop: [] };
+
+const askersOf = (raw: string) => (JSON.parse(raw) as PoolItem).askers ?? 1;
+
+/**
+ * Start vote, step 1, outside the session lock (an AI call can take seconds):
+ * find similar questions in the pool, and ones that repeat a question already
+ * on the screen or waiting for it. Only the reworded text is used.
+ */
+export async function planMerge(store: Store, doc: SessionDoc, aiAllowed: () => Promise<boolean>): Promise<MergePlan> {
+  const g = doc.gate;
+  if (g.ended || g.phase === "vote") return NO_MERGE;
+  const entries = await store.hgetall(K.gatePool(doc.id));
+  const fields = Object.keys(entries);
+  const texts = fields.map((f) => (JSON.parse(entries[f]) as PoolItem).bullets.join(" "));
+  const onScreen = [...g.approved, ...(g.queue ?? [])].map((a) => a.bullets.join(" "));
+  const { groups, covered } = await groupQuestions(texts, onScreen, aiAllowed);
+  return { groups: groups.map((ids) => ids.map((i) => fields[i])), drop: covered.map((i) => fields[i]) };
+}
+
+/**
+ * Step 2, inside the lock: apply the plan to the entries still in the pool (a
+ * question may have arrived meanwhile). A merged card keeps the clearest
+ * wording and counts every asker; the others are deleted.
+ */
+async function applyMerge(store: Store, doc: SessionDoc, entries: Record<string, string>, plan: MergePlan): Promise<void> {
+  const gone: string[] = [];
+  for (const f of plan.drop) {
+    if (!(f in entries)) continue;
+    delete entries[f];
+    gone.push(f);
+  }
+  for (const group of plan.groups) {
+    const present = group.filter((f) => f in entries);
+    if (present.length < 2) continue;
+    const [card, ...rest] = present;
+    const item = JSON.parse(entries[card]) as PoolItem;
+    item.askers = present.reduce((s, f) => s + askersOf(entries[f]), 0);
+    entries[card] = JSON.stringify(item);
+    await store.hset(K.gatePool(doc.id), card, entries[card], exp(doc));
+    for (const f of rest) delete entries[f];
+    gone.push(...rest);
+  }
+  if (gone.length) await store.hdel(K.gatePool(doc.id), ...gone);
 }
 
 /** Professor: End vote now, instead of waiting for the time to run out. */
@@ -187,21 +249,25 @@ export async function endVote(store: Store, doc: SessionDoc, now: number): Promi
   await finishVote(store, doc, now);
 }
 
-/** One decision per question; everything not approved is deleted, and the next round starts. */
+/**
+ * One decision per question; everything not approved is deleted, and the next
+ * round starts. Then the screen: approved questions that waited from earlier
+ * rounds come first, then this vote's in a random order, up to the host's
+ * number per round; the rest wait for the next round. The order is random, not
+ * by agreement, so choosing what to show uses no vote counts (post-processing).
+ */
 async function finishVote(store: Store, doc: SessionDoc, now: number): Promise<void> {
   const g = doc.gate;
-  if (!g.limitReached) await decide(store, doc, g.open, now);
+  const fresh = await decide(store, doc, g.open, now);
   // Not approved: the question and every vote on it are deleted, unseen by the professor.
   for (const q of g.open) await store.del(K.gateVotes(doc.id, q.id));
   g.open = [];
   g.phase = "collect";
   g.voteEndsAt = null;
   g.round++;
-  // The screen is full: nothing new can be approved, so what is waiting is deleted too.
-  if (g.limitReached) {
-    await store.del(K.gatePool(doc.id));
-    g.pooled = 0;
-  }
+  const line = [...(g.queue ?? []), ...secureShuffle(fresh)];
+  g.approved = line.slice(0, perRound(doc));
+  g.queue = line.slice(perRound(doc));
 }
 
 /** Host ends the session: everything not approved is deleted. */
@@ -211,6 +277,8 @@ export async function endGate(store: Store, doc: SessionDoc): Promise<void> {
   await store.del(K.gatePool(doc.id));
   g.open = [];
   g.pooled = 0;
+  // Approved but never shown: deleted too.
+  g.queue = [];
   g.phase = "collect";
   g.voteEndsAt = null;
   g.run = null;
@@ -238,7 +306,6 @@ async function mutate<T>(store: Store, doc: SessionDoc, fn: (fresh: SessionDoc) 
 export async function ask(store: Store, doc: SessionDoc, tokenH: string, item: PoolItem): Promise<void> {
   await mutate(store, doc, async (fresh) => {
     const g = fresh.gate;
-    if (g.limitReached) throw new GateError("The screen is full for this session. New questions need a new session.", 409);
     if (g.askClosed) throw new GateError(ASK_CLOSED, 409);
     const n = await store.incr(`${K.gateAsks(fresh.id, g.round)}:${tokenH}`, exp(fresh));
     if (n > CONFIG.gate.asksPerRound) throw new GateError("You can ask again in the next round.", 429);
@@ -277,7 +344,6 @@ export interface StudentGateView {
   approved: GateApproved[];
   /** Share of voters that must agree, for the explanation on the phone. */
   agreeShare: number;
-  limitReached: boolean;
   /** No new questions: the ask box is replaced by a note. */
   askClosed: boolean;
   ended: boolean;
@@ -298,7 +364,6 @@ export async function studentGateView(store: Store, doc: SessionDoc, tokenH: str
     myVotes,
     approved: g.approved,
     agreeShare: agreeShare(doc),
-    limitReached: g.limitReached,
     askClosed: g.askClosed === true,
     ended: g.ended,
   };
@@ -306,7 +371,12 @@ export async function studentGateView(store: Store, doc: SessionDoc, tokenH: str
 
 /** The professor's screen: approved items ONLY. Never open questions, never counts. */
 export interface HostGateView {
+  /** On the screen now: the last vote's approved questions. */
   approved: GateApproved[];
+  /** Approved so far this session (each one is or will be shown on the screen, so nothing new). */
+  approvals: number;
+  /** More approved questions wait for the next round (no room on the screen). Only whether, not how many. */
+  more: boolean;
   /**
    * The round, its phase and when the vote ends. Every phone already shows
    * these, so they reveal nothing new. Never how many questions are waiting.
@@ -317,8 +387,6 @@ export interface HostGateView {
   /** How long a vote lasts (seconds), for the countdown ring. */
   voteSec: number;
   agreeShare: number;
-  maxApprovals: number;
-  limitReached: boolean;
   askClosed: boolean;
   ended: boolean;
 }
@@ -327,13 +395,13 @@ export function hostGateView(doc: SessionDoc): HostGateView {
   const g = doc.gate;
   return {
     approved: g.approved,
+    approvals: approvalsUsed(g),
+    more: (g.queue ?? []).length > 0,
     phase: g.phase,
     round: g.round,
     voteEndsAt: g.voteEndsAt,
     voteSec: CONFIG.gate.voteWindowSec,
     agreeShare: agreeShare(doc),
-    maxApprovals: CONFIG.gate.maxApprovals,
-    limitReached: g.limitReached,
     askClosed: g.askClosed === true,
     ended: g.ended,
   };

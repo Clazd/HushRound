@@ -15,7 +15,8 @@ test("end to end: create, scan, end the session, close & delete", async ({ brows
   await page.getByTestId("start").click();
   taps++;
   await expect(page.getByTestId("qr-panel")).toBeVisible();
-  await expect(page.getByTestId("gate-empty")).toBeVisible();
+  await expect(page.getByTestId("stage-panel")).toHaveAttribute("data-stage", "ask");
+  await expect(page.getByTestId("approved-item")).toHaveCount(0);
   expect(taps).toBeLessThanOrEqual(3);
   const sessionId = page.url().split("/p/")[1];
 

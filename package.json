@@ -12,7 +12,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test --trace off",
-    "eval": "vite-node eval/run.ts"
+    "eval": "vite-node eval/run.ts",
+    "narrate": "node scripts/narrate.mjs",
+    "video:team": "node scripts/render-team-video.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.3.0",
@@ -31,6 +33,9 @@
   "devDependencies": {
     "@eslint/eslintrc": "3.3.1",
     "@playwright/test": "1.63.0",
+    "@remotion/bundler": "4.0.543",
+    "@remotion/renderer": "4.0.543",
+    "@remotion/tailwind-v4": "4.0.543",
     "@tailwindcss/postcss": "4.1.13",
     "@types/node": "22.18.6",
     "@types/pngjs": "6.0.5",

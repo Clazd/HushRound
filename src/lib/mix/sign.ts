@@ -3,7 +3,7 @@
  * only carry text that went through the check:
  * - the preview signature (bullets + tag + flags) lets "Use generic version"
  *   run without another AI call;
- * - the item signature (bullets + tag only) is what "Send to the pool"
+ * - the item signature (bullets + tag only) is what "Send"
  *   carries, so only checked questions enter the pool.
  * Signatures cover content and session. They never involve the device
  * token, so they create no link to the device.
