@@ -1,38 +1,41 @@
 {
   "join": {
-    "seconds": 4.4,
-    "hash": "18c6259a3d3ab7ce"
+    "seconds": 4.39,
+    "hash": "c7da1f15be2a1277"
   },
   "ask": {
-    "seconds": 5.04,
-    "hash": "1a4c7953ebf8becd"
+    "seconds": 6.07,
+    "hash": "c9c9b5d89dbe2079"
   },
   "reword": {
-    "seconds": 8.16,
-    "hash": "9237ce5ab0670e41"
+    "seconds": 8.49,
+    "hash": "fefdbd2d4b7c900c"
   },
   "mix": {
-    "seconds": 12.8,
-    "hash": "c873e4a45515f34e"
+    "seconds": 13.97,
+    "hash": "adba3e5ddc21d52f"
   },
   "vote": {
-    "seconds": 8,
-    "hash": "afcb251b1d4eaa8a"
+    "seconds": 8.32,
+    "hash": "4eda287159a55ed8"
   },
   "decide": {
-    "seconds": 11.6,
-    "hash": "37d614b94118d1d5"
+    "seconds": 13.84,
+    "hash": "7c91cd821441303a"
   },
   "screen": {
-    "seconds": 7.44,
-    "hash": "484470764dd90ee6"
+    "seconds": 9,
+    "hash": "7d8f921bd8449020"
   },
   "round2": {
-    "seconds": 10.96,
-    "hash": "5ccd5b8c69db096f"
+    "seconds": 11.47,
+    "hash": "a857e76fcf8c910f"
   },
   "end": {
-    "seconds": 3.52,
-    "hash": "3816a28abcb17e64"
+    "seconds": 3.16,
+    "hash": "a51095e3f0c1355e"
+  },
+  "track": {
+    "seconds": 94
   }
 }

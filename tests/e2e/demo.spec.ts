@@ -72,7 +72,7 @@ test("Home demo voice: muted by default, the speaker button turns it on", async 
     page.evaluate(() =>
       [...document.querySelectorAll("audio")]
         .filter((a) => a.currentSrc.includes("/audio/home/") && !a.paused)
-        .map((a) => ({ src: a.currentSrc.split("/").pop(), muted: a.muted || a.volume === 0 })),
+        .map((a) => ({ src: a.currentSrc.split("/").pop(), muted: a.muted || a.volume === 0, t: a.currentTime })),
     );
 
   await page.goto("/how");
@@ -86,6 +86,11 @@ test("Home demo voice: muted by default, the speaker button turns it on", async 
   await expect(page.getByRole("button", { name: "Mute sound" })).toBeAttached();
   await expect.poll(() => urls.some((u) => u.includes("/audio/home/"))).toBe(true);
   await expect.poll(async () => (await voices()).some((v) => !v.muted), { timeout: 15_000 }).toBe(true);
+  // One track for the whole demo, in step with the picture: "Mixed" runs from 23 s to 38 s.
+  const [voice] = (await voices()).filter((v) => !v.muted);
+  expect(voice.src).toBe("demo.mp3");
+  expect(voice.t).toBeGreaterThan(23);
+  expect(voice.t).toBeLessThan(38);
 
   expect(thirdParty(urls, baseURL!)).toEqual([]);
   expect(errors).toEqual([]);

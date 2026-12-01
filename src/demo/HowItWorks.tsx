@@ -1,12 +1,12 @@
 /**
  * The whole demo as one Remotion composition: a slowly moving night
- * background, then the chapters one after another, each with a short voice
- * line (muted by default in the page). (The first, static version is kept in
- * ./classic.)
+ * background, then the chapters one after another, and one continuous
+ * voice-over track (muted by default in the page). (The first, static version
+ * is kept in ./classic.)
  */
 import { AbsoluteFill, Html5Audio, Sequence, staticFile, useCurrentFrame } from "remotion";
 import { Ask, Decide, End, Join, Mix, Reword, Round2, type SceneProps, Screen, Vote } from "./scenes";
-import { type ChapterId, TIMELINE, VOICE_LEAD, voiceFrames } from "./timeline";
+import { type ChapterId, TIMELINE } from "./timeline";
 
 const SCENES: Record<ChapterId, (p: SceneProps) => React.ReactNode> = {
   join: Join,
@@ -48,11 +48,10 @@ export function HowItWorks(props: SceneProps) {
           </Sequence>
         );
       })}
-      {TIMELINE.filter((c) => voiceFrames(c.id) > 0).map((c) => (
-        <Sequence key={c.id} from={c.from + VOICE_LEAD} durationInFrames={voiceFrames(c.id) + 1} name={`${c.title} voice`} layout="none">
-          <Html5Audio src={staticFile(`audio/home/${c.id}.mp3`)} />
-        </Sequence>
-      ))}
+      {/* One file for the whole demo, each line already at its chapter's time
+          (npm run narrate:home): nothing to load or re-sync between chapters.
+          A looser sync limit stops small hiccups when a busy scene drops frames. */}
+      <Html5Audio src={staticFile("audio/home/demo.mp3")} acceptableTimeShiftInSeconds={1} />
     </AbsoluteFill>
   );
 }
