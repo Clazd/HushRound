@@ -1,5 +1,5 @@
 import { bearer, errorResponse, json, readJson, type RouteCtx } from "@/lib/api/http";
-import { checkHostKey, type HostAction, hostAction, hostView, loadAndAdvance, loadSession } from "@/lib/session/service";
+import { checkHostKey, HOST_ACTIONS, type HostAction, hostAction, hostView, loadAndAdvance, loadSession } from "@/lib/session/service";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ export async function GET(req: Request, ctx: RouteCtx) {
   }
 }
 
-const ACTIONS = new Set(["end"]);
+const ACTIONS = new Set<unknown>(HOST_ACTIONS);
 
 export async function POST(req: Request, ctx: RouteCtx) {
   try {

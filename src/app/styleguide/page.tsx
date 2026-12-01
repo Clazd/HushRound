@@ -23,7 +23,7 @@ export default function Styleguide() {
   return (
     <div className="min-h-dvh bg-[#0B1430]">
       <header className="mx-auto max-w-[1400px] px-6 py-8 text-[#EEF1FA]">
-        <h1 className="font-heading text-3xl font-bold">HushRound styleguide</h1>
+        <h1 className="font-heading text-3xl font-bold">HamsRound styleguide</h1>
         <p className="text-[#A7B0CC]">Quiet Sky: Night (student phones) and Day (projector and host laptop).</p>
       </header>
       <div className="mx-auto grid max-w-[1400px] gap-6 px-6 pb-16 lg:grid-cols-2">

@@ -52,7 +52,14 @@ async function later<T>(ms: number, fn: () => Promise<T>): Promise<T> {
   }
 }
 
-const WIN = CONFIG.live.minIntervalSec * 1000;
+const VOTE = CONFIG.gate.voteWindowSec * 1000;
+
+/** The professor taps Start vote. */
+async function startVote(id: string, auth: Record<string, string>) {
+  const res = await hostPOST(req(`/api/sessions/${id}/host`, { method: "POST", headers: auth, body: { action: "start-vote" } }), ctx(id));
+  expect(res.status).toBe(200);
+  return res.json();
+}
 
 describe("API: one question through the route handlers", () => {
   it("never stores or logs the original text, and only releases through the pipeline", async () => {
@@ -105,8 +112,9 @@ describe("API: one question through the route handlers", () => {
     // Device tokens are not stored in the clear.
     for (const s of students) expect(dump).not.toContain(s.token);
 
-    // After one release window the class sees the batch; the professor still sees nothing.
-    const [sv, view] = await later(WIN, async () => [
+    // After Start vote the class sees the batch; the professor still sees nothing.
+    assertNoRawCounts(await startVote(id, auth));
+    const [sv, view] = await later(1000, async () => [
       await (await studentGET(req(`/api/sessions/${id}/student`, { headers: { "x-device-token": students[0].token } }), ctx(id))).json(),
       await (await hostGET(req(`/api/sessions/${id}/host`, { headers: auth }), ctx(id))).json(),
     ]);
@@ -145,7 +153,7 @@ describe("API: one question through the route handlers", () => {
  * Released value. Timestamps, settings and ε are not counts.
  */
 function assertNoRawCounts(obj: unknown, path = ""): void {
-  const ALLOWED_NUMBERS = /(^|\.)(now|joinCodeRotatesAt|expiresAt|endsAt|at|k|expectedClassSize|spent|cap|remaining|maxApprovals|agreeShare)$/;
+  const ALLOWED_NUMBERS = /(^|\.)(now|joinCodeRotatesAt|expiresAt|endsAt|voteEndsAt|voteSec|round|at|spent|cap|remaining|maxApprovals|agreeShare)$/;
   if (typeof obj === "number") {
     expect(path, `raw number at ${path}`).toMatch(ALLOWED_NUMBERS);
     return;
@@ -171,10 +179,11 @@ describe("a 30-student session end to end", () => {
       );
       expect(sent.status).toBe(200);
     }
-    const open = await later(WIN, async () => (await (await studentGET(req(`/api/sessions/${id}/student`, { headers: { "x-device-token": devices[0].token } }), ctx(id))).json()).gate.open);
-    expect(open.length).toBeGreaterThanOrEqual(3);
+    await startVote(id, auth);
+    const open = (await (await studentGET(req(`/api/sessions/${id}/student`, { headers: { "x-device-token": devices[0].token } }), ctx(id))).json()).gate.open;
+    expect(open).toHaveLength(4); // the whole pool, in one batch
     const sizes = new Set<number>();
-    await later(WIN, async () => {
+    await later(1000, async () => {
       for (const [i, d] of devices.entries()) {
         for (const q of open) {
           const body = JSON.stringify({ action: "vote", item: q.id, v: i % 5 === 0 ? "s" : i % 4 === 0 ? "d" : "a" });
@@ -185,10 +194,9 @@ describe("a 30-student session end to end", () => {
       }
     });
     expect(sizes.size).toBe(1);
-    const view = await later(WIN + CONFIG.gate.voteWindowSec * 1000, async () => (await (await hostGET(req(`/api/sessions/${id}/host`, { headers: auth }), ctx(id))).json()));
+    const view = await later(VOTE + 1000, async () => (await (await hostGET(req(`/api/sessions/${id}/host`, { headers: auth }), ctx(id))).json()));
     for (const a of view.gate.approved) {
-      expect(Object.keys(a).sort()).toEqual(["at", "bullets", "id", "percent"]);
-      expect(isReleased(a.percent)).toBe(true);
+      expect(Object.keys(a).sort()).toEqual(["at", "bullets", "id"]);
     }
     assertNoRawCounts(view);
     const end = await hostPOST(req(`/api/sessions/${id}/host`, { method: "POST", headers: auth, body: { action: "end" } }), ctx(id));
@@ -196,5 +204,40 @@ describe("a 30-student session end to end", () => {
     expect((await end.json()).gate.ended).toBe(true);
     const bad = await hostPOST(req(`/api/sessions/${id}/host`, { method: "POST", headers: auth, body: { action: "next" } }), ctx(id));
     expect(bad.status).toBe(400);
+  });
+});
+
+describe("closing joining", () => {
+  it("removes the code from the projector and refuses new phones; reopening gives a fresh code", async () => {
+    const { id, auth, code } = await setup();
+    await joinWith(code);
+    const closed = await hostPOST(req(`/api/sessions/${id}/host`, { method: "POST", headers: auth, body: { action: "close-join" } }), ctx(id));
+    const view = await closed.json();
+    expect(view.joinOpen).toBe(false);
+    expect(view.joinCode).toBeNull();
+    expect(await (await joinGET(req(`/api/join?code=${code}`))).json()).toEqual({ valid: false, closed: true });
+    const refused = await joinPOST(req("/api/join", { method: "POST", body: { code, ...(await solved("join")) } }));
+    expect(refused.status).toBe(403);
+    const reopened = await (await hostPOST(req(`/api/sessions/${id}/host`, { method: "POST", headers: auth, body: { action: "open-join" } }), ctx(id))).json();
+    expect(reopened.joinOpen).toBe(true);
+    expect(typeof reopened.joinCode).toBe("string");
+  });
+
+  it("Stop questions refuses the privacy check too (no AI call), and both views say so", async () => {
+    const { id, auth, code } = await setup();
+    const phone = { "x-device-token": (await joinWith(code)).token };
+    const host = await (await hostPOST(req(`/api/sessions/${id}/host`, { method: "POST", headers: auth, body: { action: "close-ask" } }), ctx(id))).json();
+    expect(host.gate.askClosed).toBe(true);
+    const chk = await gatePOST(req(`/api/sessions/${id}/gate`, { method: "POST", headers: phone, body: { action: "check", text: "Can you go over part 2 again?" } }), ctx(id));
+    expect(chk.status).toBe(409);
+    const sv = await (await studentGET(req(`/api/sessions/${id}/student`, { headers: phone }), ctx(id))).json();
+    expect(sv.gate.askClosed).toBe(true);
+  });
+
+  it("Start vote with fewer than 3 waiting is refused and does not say how many", async () => {
+    const { id, auth } = await setup();
+    const res = await hostPOST(req(`/api/sessions/${id}/host`, { method: "POST", headers: auth, body: { action: "start-vote" } }), ctx(id));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/Not enough questions yet/);
   });
 });

@@ -32,10 +32,8 @@ export default defineConfig({
         HUSHROUND_SECRET: "e2e-secret-e2e-secret-e2e-secret",
         HUSHROUND_POW_BITS_CREATE: "6",
         HUSHROUND_POW_BITS_JOIN: "6",
-        // Shorter windows so the tests do not wait a full minute (server-side only).
-        HUSHROUND_LIVE_INTERVAL_SEC: "8",
+        // A shorter vote so a test that waits for it does not wait 90 s (server-side only).
         HUSHROUND_GATE_VOTE_SEC: "14",
-        HUSHROUND_GATE_MAX_WAIT_SEC: "30",
         NEXT_TELEMETRY_DISABLED: "1",
       },
     },

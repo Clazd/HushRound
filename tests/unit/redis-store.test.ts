@@ -27,7 +27,7 @@ describe.skipIf(!hasRedis)("RedisStore (real redis-server)", () => {
 
   it("sets an expiry on every key and deletes a session by prefix", async () => {
     const now = Date.now();
-    const { doc } = await createSession({ k: 3 }, now, store);
+    const { doc } = await createSession({}, now, store);
     await joinSession(doc, now, store);
     await currentJoinCode(doc, now, store);
     const keys = [...(await store.keys(`s:${doc.id}`)), ...(await store.keys("jc:"))];

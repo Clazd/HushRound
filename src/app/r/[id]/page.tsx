@@ -83,10 +83,10 @@ export default function StudentRoom({ params }: { params: Promise<{ id: string }
   const header = (
     <div className="flex flex-col items-start gap-2">
       <Wordmark size={30} />
-      <p className="flex items-center gap-2 text-sm text-fg-muted" data-testid="youre-in">
+      <div className="flex items-center gap-2 text-sm text-fg-muted" data-testid="youre-in">
         <span className="font-medium text-fg">You&apos;re in</span>
         <JoinedCounter joined={view.joined} />
-      </p>
+      </div>
       {offline && (
         <p className="flex items-center gap-2 text-sm text-accent-text" role="status">
           <WifiOff aria-hidden className="size-4" /> You&apos;re offline. We&apos;ll retry automatically.

@@ -5,7 +5,7 @@
  * the only page that can show the host key (behind a click), as a backup link.
  */
 import { use, useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Download, Eye, Trash2, TriangleAlert } from "lucide-react";
+import { Copy, Download, Eye, Trash2 } from "lucide-react";
 import { HomeLink, JoinedCounter, PrimaryButton, SecondaryButton, ThemeRoot } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { usePoll } from "@/lib/client/hooks";
@@ -72,11 +72,6 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
 
         {state === "ok" && view && (
           <>
-            {view.warnings.map((w) => (
-              <p key={w} role="alert" className="flex gap-2 rounded-r-[var(--radius-input)] border-l-4 border-accent bg-surface p-4">
-                <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-accent-text" /> {w}
-              </p>
-            ))}
             <section className="space-y-2 rounded-[var(--radius-card)] bg-surface p-5 elevated">
               <h2 className="font-heading text-lg font-semibold">Session</h2>
               <p data-testid="menu-status">
@@ -92,7 +87,7 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
             <section className="space-y-3 rounded-[var(--radius-card)] bg-surface p-5 elevated">
               <h2 className="font-heading text-lg font-semibold">Approved questions</h2>
               <p className="text-sm text-fg-muted">
-                Keep a copy to answer them later. Close &amp; delete removes them from HushRound; so does the automatic deletion after 24 hours.
+                Keep a copy to answer them later. Close &amp; delete removes them from HamsRound; so does the automatic deletion after 24 hours.
               </p>
               <SecondaryButton onClick={() => downloadQuestions(view)} disabled={view.gate.approved.length === 0} data-testid="download-questions">
                 <Download aria-hidden className="size-4" /> Download ({view.gate.approved.length})
@@ -139,17 +134,17 @@ export default function HostMenu({ params }: { params: Promise<{ id: string }> }
 
 /** A plain-text file of the approved questions, built in the browser: no request is made. */
 function downloadQuestions(view: HostView) {
-  const lines = [`HushRound: questions approved by the class (${new Date().toLocaleString("en-GB")})`, ""];
+  const lines = [`HamsRound: questions approved by the class (${new Date().toLocaleString("en-GB")})`, ""];
   view.gate.approved.forEach((a, i) => {
     const time = new Date(a.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-    lines.push(`${i + 1}. [${time}${a.percent.value === null ? "" : `, ${a.percent.display} agree`}]`);
+    lines.push(`${i + 1}. [${time}]`);
     for (const b of a.bullets) lines.push(`   ${b}`);
     lines.push("");
   });
   const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "hushround-questions.txt";
+  link.download = "hamsround-questions.txt";
   document.body.appendChild(link);
   link.click();
   link.remove();

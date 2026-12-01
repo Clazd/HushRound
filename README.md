@@ -1,4 +1,4 @@
-# HushRound
+# HamsRound
 
 **Ask it straight. Stay unseen.** Anonymous, account-free questions during a lecture. Students scan a code and ask; the class votes; only the questions most voters agree with reach the professor's screen. Nobody can tell who asked what, not even the professor.
 
@@ -6,6 +6,7 @@
 
 - [`docs/hushround-plan.md`](docs/hushround-plan.md): the original master plan (v3), exactly as written. It describes the earlier feedback product; see "Removed" below for what changed.
 - [`docs/features/class-gate.md`](docs/features/class-gate.md): *Class Gate*, the live-questions design this project is now built around (see its "As built" section).
+- [`docs/presentation-notes.md`](docs/presentation-notes.md): how the project maps to the COE 426 lectures, and what to put on each slide of the term-project presentation.
 
 ## How a question reaches the professor
 
@@ -13,9 +14,9 @@
 |---|---|---|
 | **Ask** | A student scans the rotating QR code and types a question. No account; the phone gets a random per-session token. | Unlinkability: no identity, only a token hash is stored (02) |
 | **Reworded** | The privacy check rewrites the question in neutral standard English, removes names and IDs, and flags personal details with a "Use generic version" option. Insults are rejected before any AI call. | Text anonymization against writing style, quasi-identifier flags (08) |
-| **Mixed** | Approved questions wait in a pool and reach the class in batches of at least 3, at most once a minute, with a random part kept back. If fewer than 3 are waiting, they still go out once the pool has waited 2 minutes, so a lone question in a quiet class is never stuck (the phone says so before sending). | Threshold-or-timeout pool mix (13) |
+| **Mixed** | Approved questions wait in a pool, unseen. When the professor taps **Start vote**, all of them reach the class as one batch, only if at least b = 3 are waiting (otherwise the tap is refused without saying how many). Questions asked during a vote wait for the next round. | Threshold batch mix, one per round, secret random order (13) |
 | **Voted** | Every phone sees the same list and votes Agree / Disagree / Skip for 90 seconds, one vote per device. Votes are stored apart from the questions. | Unobservability, unlinkability (02, 13) |
-| **Approved** | When a question's window ends, one noisy test decides whether enough of its voters agree (about half by default, or about a third if the professor chose that) and at least k voted. Only approved questions reach the professor's screen (and an "On the big screen" list on every phone), with "~N% agree". The rest are deleted unseen. | k-threshold (08), Sparse Vector Technique and Laplace noise through one release pipeline (10, 11) |
+| **Approved** | When a question's window ends, one noisy test decides whether enough of its voters agree (about half by default, or about a third if the professor chose that) and at least k = 5 voted: q = min(agree − τ·voters, voters − k) ≥ 0. Both rules are inside the noisy test, so the decision is ε-DP. Only approved questions reach the professor's screen (and an "On the big screen" list on every phone), as text only: no count or percentage. The rest are deleted unseen. | Sparse Vector Technique built on Laplace noise, release pipeline (10, 11) |
 
 ## Run it
 
@@ -48,6 +49,7 @@ npm run eval                   # §13 evaluation → eval/results/ (approval acc
 | Sessions, host key, rotating join code + QR (logo in the centre), device tokens, bot check, expiry, End session, Close & delete, host menu | `src/lib/session/service.ts`, `src/lib/qr.ts`, `src/app/api/`, `src/app/p/[id]`, `src/app/host/[id]` |
 | Privacy check: rewrite, standard format, flags, "Use generic version", insult filter | `src/lib/rewrite/`, `src/app/api/sessions/[id]/gate`, `src/app/api/sessions/[id]/generalize` |
 | Question pool, voting, approval (Class Gate) | `src/lib/session/gate.ts`, `src/lib/privacy/svt.ts`, `src/components/gate.tsx`, `src/app/r/[id]` |
+| Threshold batch mix (b) | `src/lib/mix/pool.ts`, rounds in `src/lib/session/gate.ts` |
 | Release pipeline, discrete Laplace noise, ε budget | `src/lib/privacy/` |
 | Evaluation (§13) | `eval/`, results in `eval/results/` |
 
@@ -64,6 +66,7 @@ Built earlier and removed:
 | Compare two sections (private set intersection) | Rare use case with hand-typed input |
 | Speed-test page (Paillier vs two servers) | A report tool, not a feature |
 | End of term (course feedback locked until grades are out: Shamir 2-of-3 key sharing and Paillier encrypted ratings) | Universities already run their own course evaluations, and a QR code scanned in class doesn't suit feedback collected across a term |
+| Setup options: privacy level (Standard / High), minimum voters, expected class size, and a larger ε budget for classes under 60 | Fewer settings to explain: one ε per decision for every class, k fixed at 5. The only choice left is how many voters must agree |
 
 They are in the git history if they are ever needed again: After class and Presentations before commit "Focus on live questions", the others before commit "Remove features that existed only for topic coverage".
 
@@ -73,16 +76,19 @@ They are in the git history if they are ever needed again: After class and Prese
 - Each device gets at most 12 privacy checks per session, and each session at most 600 AI calls in total.
 - Input is capped at 1000 characters and output at 1000 tokens per privacy check.
 
-## Privacy budget (ε) per session, Standard level
+## Privacy budget (ε) per session
+
+The ε values add up (sequential composition, lecture 12):
 
 | Release | ε |
 |---|---|
-| "~N joined" (once) | 1.0 |
-| One decision per approved question (failures cost nothing more) | 0.5 (1.0 under 60 students) |
-| "~N% agree" per approved question | 0.3 |
-| **Cap** | **5.0** |
+| "~N joined" (once for the whole series: each phone joins in exactly one time window, so parallel composition applies) | 1.0 |
+| One decision per approved question (questions that fail cost nothing more) | 1.0 |
+| **Total for 3 approved questions: 1.0 + 3 × 1.0** | **4.0 (cap 5.0)** |
 
-High privacy halves every value, including the cap. In practice up to 5 questions (about 3 in classes under 60) reach the screen per session. After that the session stops taking questions (votes could no longer change anything), and the professor can start a new session.
+Approved questions are shown without "~N% agree": every question on the screen was approved anyway, and a number would cost ε 0.3 more each while saying little (it was ±20 points in a class of 30).
+
+So up to 3 questions reach the screen per session. After that the session stops taking questions (votes could no longer change anything), and the professor can start a new session.
 
 ## Design decisions worth knowing
 
@@ -98,12 +104,12 @@ High privacy halves every value, including the cap. In practice up to 5 question
 ### Questions
 
 - **The professor's screen only ever receives approved questions.** Its API response has no field for open questions, only a yes/no "the class is voting now" (every phone already shows that list).
-- **Questions reach the class in batches of at least 3**, at most once a minute, with a random part kept back; **or alone after a 2-minute wait** if the class is quiet. Only one time is kept for this (when the pool started waiting), never a time per question.
-- **The threshold is the professor's choice at setup:** about half the voters (default), or about a third so a confused minority is heard.
-- **When the screen is full** (5 approvals, or the budget is used up) the session stops taking questions and deletes what was waiting, instead of letting students vote on questions that can no longer be approved.
+- **The professor runs rounds:** students ask (nothing is shown), the professor taps **Start vote** and every waiting question reaches the class together (at least 3), the class votes for 90 s (or until **End vote**), then the results. **Close joining** removes the QR code; no join code exists until it is opened again. **Stop questions** refuses new questions, so the next votes only finish the ones already waiting (still at least 3 per vote). No time is kept with a question.
+- **The threshold is the professor's only setting:** about half the voters (default), or about a third so a confused minority is heard.
+- **When the screen is full** (3 approvals, or the budget is used up) the session stops taking questions and deletes what was waiting, instead of letting students vote on questions that can no longer be approved.
 - **The host menu can download the approved questions** as a text file, built in the browser; Close & delete warns that it removes them.
 - **The percentage counts only students who voted**; Skip doesn't count.
-- **One decision per question**, at the end of its 3-minute window, with a Sparse Vector test that is paid when it starts, so repeated checking can't wear the protection down.
+- **One decision per question**, at the end of its 90-second window, with a Sparse Vector test that is paid when it starts, so repeated checking can't wear the protection down. The "at least k voted" rule is part of that noisy test, never a check on the true count (a true-count check would make "approved" impossible with k−1 voters and possible with k, which is not ε-DP).
 - **Insults are rejected before any AI call** and again after the rewrite; only the author's phone is told, nothing is stored.
 
 ### Everywhere
@@ -113,8 +119,11 @@ High privacy halves every value, including the cap. In practice up to 5 question
 
 ## Limits (stated honestly)
 
-- **Small classes are noisy.** With about 20 voters, roughly one decision in ten goes the wrong way even for questions far from the threshold, and "~N% agree" is only accurate to about ±25 points (see `eval/results/gate-approval.md`).
-- **Quiet classes get less mixing.** When few students ask, a question can go out on its own after the 2-minute wait (about 1 run in 5 in a quiet class of 20, see `eval/results/mix-entropy.md`). The rewording still hides the writing style, but a classmate who saw the student typing could guess.
+- **Small classes are noisy.** With about 20 voters, roughly one decision in ten goes the wrong way even for questions far from the threshold (see `eval/results/gate-approval.md`). Because the minimum-voters rule is noisy too, a question with fewer than 5 voters can (rarely) be approved.
+- **Fake devices.** One person with several phones can vote several times and shrink the anonymity set. The proof-of-work bot check and one join per device only partly help; for a group of g devices the DP guarantee weakens to g·ε (group privacy).
+- **Classes under 5 students** can't be anonymous whatever the technique.
+- **Quiet classes wait longer.** A question never goes out alone, so with few students asking, Start vote is refused until 3 are waiting (see `eval/results/mix-entropy.md`). A question still waiting when the session ends is deleted unseen.
+- **The refusal says a little.** "Not enough questions yet" tells the professor that fewer than 3 are waiting (never how many, never who).
 - **The insult filter is a word list** and misses creative abuse.
 - **The AI sees the text** before it is rewritten; the student screen says so.
 - **The authorship result in `eval/results/authorship.md` uses synthetic writers** until real, consented samples are put in `eval/data/authorship.jsonl` (git-ignored).

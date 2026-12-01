@@ -6,14 +6,14 @@
  * State only advances when someone asks for it (lazy transitions under a
  * lock), so no background worker is needed and every instance agrees.
  */
-import { CONFIG, type PrivacyLevel } from "../config";
+import { CONFIG } from "../config";
 import { hmacBytes, safeEqual, sha256Hex } from "../crypto/hash";
 import { randomId } from "../crypto/random";
-import { newBudget, remaining, scaledEpsilon, trySpend } from "../privacy/budget";
+import { newBudget, remaining, trySpend } from "../privacy/budget";
 import { discreteLaplace } from "../privacy/noise";
 import { fromNoisy, type Released } from "../privacy/release";
 import { getStore, LockBusy, type Store, withLock } from "../store";
-import { advanceGate, endGate, gateDue, type HostGateView, hostGateView, newGateState, type StudentGateView, studentGateView } from "./gate";
+import { advanceGate, endGate, endVote, gateDue, type HostGateView, hostGateView, newGateState, startVote, type StudentGateView, studentGateView } from "./gate";
 import { K, type SessionDoc, type SessionSettings } from "./model";
 
 export class SessionError extends Error {
@@ -33,24 +33,13 @@ const ACTION_LOCK = { ttlSec: 30, waitMs: 30_000 };
 
 // ---------------------------------------------------------------- settings
 
+/** The only setting: how many voters must agree. Everything else is fixed in CONFIG. */
 export interface SettingsInput {
-  privacyLevel?: unknown;
-  k?: unknown;
-  expectedClassSize?: unknown;
   agreeShare?: unknown;
 }
 
-const clampInt = (v: unknown, lo: number, hi: number, fallback: number) => {
-  const n = Number(v);
-  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : fallback;
-};
-
 export function normaliseSettings(input: SettingsInput): SessionSettings {
-  const sizeRaw = Number(input.expectedClassSize);
   return {
-    privacyLevel: input.privacyLevel === "high" ? "high" : "standard",
-    k: clampInt(input.k, CONFIG.minK, CONFIG.maxK, CONFIG.defaultK),
-    expectedClassSize: Number.isFinite(sizeRaw) && sizeRaw > 0 ? Math.min(2000, Math.round(sizeRaw)) : null,
     agreeShare: (CONFIG.gate.agreeShares as readonly unknown[]).includes(input.agreeShare) ? (input.agreeShare as number) : CONFIG.gate.questionTau,
   };
 }
@@ -75,7 +64,7 @@ export function joinWindowEndMs(i: number): number {
  */
 async function releaseJoinWindows(store: Store, doc: SessionDoc, now: number, noise = discreteLaplace): Promise<boolean> {
   let changed = false;
-  const eps = scaledEpsilon(CONFIG.epsilon.joined, doc.settings.privacyLevel);
+  const eps = CONFIG.epsilon.joined;
   while (doc.joined.closed < CONFIG.joinedWindows.count && doc.createdAt + joinWindowEndMs(doc.joined.closed) <= now) {
     const key = K.joinWindow(doc.id, doc.joined.closed);
     const trueCount = Number((await store.get(key)) ?? 0);
@@ -94,7 +83,7 @@ export function joinedNoisy(doc: SessionDoc): number | null {
 
 export function joinedReleased(doc: SessionDoc): Released | null {
   const n = joinedNoisy(doc);
-  return n === null ? null : fromNoisy(n, doc.settings.k);
+  return n === null ? null : fromNoisy(n, CONFIG.k);
 }
 
 // ---------------------------------------------------------------- create / auth
@@ -107,9 +96,9 @@ export async function createSession(
   const settings = normaliseSettings(input);
   const id = randomId(12);
   const hostKey = randomId(32);
-  const budget = newBudget(settings.privacyLevel);
+  const budget = newBudget();
   // The joined counter's ε is paid once, up front.
-  trySpend(budget, scaledEpsilon(CONFIG.epsilon.joined, settings.privacyLevel));
+  trySpend(budget, CONFIG.epsilon.joined);
   const doc: SessionDoc = {
     id,
     hostKeyHash: sha256Hex(hostKey),
@@ -120,7 +109,8 @@ export async function createSession(
     settings,
     budget,
     joined: { closed: 0, noisyIncrements: [] },
-    gate: newGateState(now),
+    joinOpen: true,
+    gate: newGateState(),
   };
   await store.set(K.session(id), JSON.stringify(doc), expSec(doc), { nx: true });
   return { doc, hostKey };
@@ -131,8 +121,8 @@ export async function loadSession(id: string, store: Store = getStore()): Promis
   const raw = await store.get(K.session(id));
   if (!raw) return null;
   const doc = JSON.parse(raw) as SessionDoc;
-  // A session created before the app became questions-only (After class, Presentations) is treated as ended.
-  return doc.gate ? doc : null;
+  // A session from an older version of the app (no rounds yet) is treated as ended.
+  return doc.gate && doc.gate.phase ? doc : null;
 }
 
 export async function saveSession(store: Store, doc: SessionDoc) {
@@ -185,6 +175,7 @@ export function normaliseCode(code: unknown): string | null {
   return c;
 }
 
+/** The session a code belongs to, if the code is live (joining may still be closed: check `joinOpen`). */
 export async function resolveJoinCode(code: unknown, store: Store = getStore()): Promise<SessionDoc | null> {
   const c = normaliseCode(code);
   if (!c) return null;
@@ -198,6 +189,7 @@ export const tokenHash = (token: string) => sha256Hex(`device|${token}`);
 
 /** Issue a random per-session device token. Only its hash is stored, apart from any content. */
 export async function joinSession(doc: SessionDoc, now = Date.now(), store: Store = getStore()): Promise<string> {
+  if (!doc.joinOpen) throw new SessionError("Joining is closed for this session.", 403);
   const token = randomId(32);
   await store.hset(K.tokens(doc.id), tokenHash(token), "1", expSec(doc));
   const w = joinWindowIndex(now - doc.createdAt);
@@ -256,9 +248,15 @@ export async function loadAndAdvance(id: string, now = Date.now(), store: Store 
   }
 }
 
-export type HostAction = { action: "end" };
+export type HostAction = { action: "end" | "start-vote" | "end-vote" | "close-join" | "open-join" | "close-ask" | "open-ask" };
+export const HOST_ACTIONS: readonly HostAction["action"][] = ["end", "start-vote", "end-vote", "close-join", "open-join", "close-ask", "open-ask"];
 
-/** The host's only action besides Close & delete: end the session (everything not approved is deleted). */
+/**
+ * What the professor can do: run the rounds (Start vote, End vote), close or
+ * reopen joining (the QR code), stop or allow new questions (to finish the
+ * ones already waiting), and end the session (everything not approved
+ * is deleted). Close & delete is separate (closeSession).
+ */
 export async function hostAction(id: string, act: HostAction, now = Date.now(), store: Store = getStore()) {
   return withLock(
     store,
@@ -267,8 +265,32 @@ export async function hostAction(id: string, act: HostAction, now = Date.now(), 
       const doc = await loadSession(id, store);
       if (!doc) throw new SessionError("Session not found", 404);
       await advance(store, doc, now);
-      if (act.action !== "end" || doc.gate.ended) throw new SessionError("Nothing to do", 409);
-      await endGate(store, doc);
+      if (doc.gate.ended) throw new SessionError("This session has ended", 409);
+      switch (act.action) {
+        case "start-vote":
+          await startVote(store, doc, now);
+          break;
+        case "end-vote":
+          await endVote(store, doc, now);
+          break;
+        case "close-join":
+          doc.joinOpen = false;
+          break;
+        case "open-join":
+          doc.joinOpen = true;
+          break;
+        case "close-ask":
+          doc.gate.askClosed = true;
+          break;
+        case "open-ask":
+          doc.gate.askClosed = false;
+          break;
+        case "end":
+          await endGate(store, doc);
+          break;
+        default:
+          throw new SessionError("Unknown action", 400);
+      }
       await saveSession(store, doc);
       return doc;
     },
@@ -286,8 +308,6 @@ export async function closeSession(id: string, store: Store = getStore()): Promi
 export interface StudentView {
   now: number;
   sessionId: string;
-  k: number;
-  privacyLevel: PrivacyLevel;
   joined: Released | null;
   /** The vote list (the same for every phone), and what the class approved. */
   gate: StudentGateView;
@@ -297,8 +317,6 @@ export async function studentView(doc: SessionDoc, tokenH: string, now = Date.no
   return {
     now,
     sessionId: doc.id,
-    k: doc.settings.k,
-    privacyLevel: doc.settings.privacyLevel,
     joined: joinedReleased(doc),
     gate: await studentGateView(store, doc, tokenH),
   };
@@ -309,38 +327,31 @@ export interface HostView {
   sessionId: string;
   settings: SessionSettings;
   joined: Released | null;
-  joinCode: string;
-  joinCodeRotatesAt: number;
+  /** Joining is open: the QR code and the code below are on the projector. */
+  joinOpen: boolean;
+  /** null while joining is closed (no code exists then). */
+  joinCode: string | null;
+  joinCodeRotatesAt: number | null;
   budget: { spent: number; cap: number; remaining: number };
   expiresAt: number;
-  warnings: string[];
   /** Approved questions only. */
   gate: HostGateView;
 }
 
 export async function hostView(doc: SessionDoc, now = Date.now(), store: Store = getStore()): Promise<HostView> {
-  const { code, rotatesAt } = await currentJoinCode(doc, now, store);
+  // While joining is closed no code is made, so none can be scanned or passed on.
+  const join = doc.joinOpen && !doc.gate.ended ? await currentJoinCode(doc, now, store) : null;
   const joined = joinedReleased(doc);
-  const warnings: string[] = [];
-  const size = doc.settings.expectedClassSize;
-  if (size !== null && size < CONFIG.minMeaningfulClassSize) {
-    warnings.push("With fewer than 5 students, no technique can give meaningful anonymity.");
-  }
-  if (size !== null && joined?.value != null && joined.value > Math.ceil(size * 1.2) + 3) {
-    warnings.push(
-      `About ${joined.display.replace("~", "")} devices joined but you expected ${size}. Extra devices can shrink the real anonymity set.`,
-    );
-  }
   return {
     now,
     sessionId: doc.id,
     settings: doc.settings,
     joined,
-    joinCode: code,
-    joinCodeRotatesAt: rotatesAt,
+    joinOpen: doc.joinOpen,
+    joinCode: join?.code ?? null,
+    joinCodeRotatesAt: join?.rotatesAt ?? null,
     budget: { spent: doc.budget.spent, cap: doc.budget.cap, remaining: remaining(doc.budget) },
     expiresAt: doc.expiresAt,
-    warnings,
     gate: hostGateView(doc),
   };
 }

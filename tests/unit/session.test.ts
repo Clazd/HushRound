@@ -29,8 +29,8 @@ beforeEach(() => {
   store = new MemoryStore(() => clock / 1000);
 });
 
-async function newSession(k = 5) {
-  return createSession({ k }, clock, store);
+async function newSession() {
+  return createSession({}, clock, store);
 }
 
 async function join(doc: SessionDoc, n: number) {
@@ -105,9 +105,9 @@ describe("SP1: sessions, joining, expiry", () => {
 });
 
 describe("sessions are live questions only", () => {
-  it("settings keep only what live questions use; old feedback settings are ignored", () => {
-    const s = normaliseSettings({ k: 1, privacyLevel: "high", expectedClassSize: 40, ...({ mode: "timed", timerSec: 300, prompt: "x" } as object) });
-    expect(s).toEqual({ privacyLevel: "high", k: CONFIG.minK, expectedClassSize: 40, agreeShare: 0.5 });
+  it("the only setting is the agree share; anything else sent is ignored", () => {
+    const s = normaliseSettings({ ...({ k: 1, privacyLevel: "high", expectedClassSize: 40, mode: "timed", timerSec: 300, prompt: "x" } as object) });
+    expect(s).toEqual({ agreeShare: 0.5 });
   });
 
   it("a new session starts open for questions, with only the joined counter's ε spent", async () => {
@@ -121,13 +121,12 @@ describe("sessions are live questions only", () => {
   });
 
   it("ending the session deletes every waiting question and vote, and can only happen once", async () => {
-    const { doc } = await newSession(3);
+    const { doc } = await newSession();
     const tokens = (await join(doc, 6)).map(tokenHash);
     for (const [i, t] of tokens.slice(0, 4).entries()) await ask(store, doc, t, q(`Question ${i}?`));
-    clock += CONFIG.live.minIntervalSec * 1000;
-    const live = (await loadAndAdvance(doc.id, clock, store))!;
-    expect(live.gate.open.length).toBeGreaterThanOrEqual(3);
-    for (const t of tokens) await vote(store, live, t, live.gate.open[0].id, "a");
+    const live = await hostAction(doc.id, { action: "start-vote" }, clock, store);
+    expect(live.gate.open).toHaveLength(4);
+    for (const t of tokens) await vote(store, live, t, live.gate.open[0].id, "a", clock);
     const ended = await hostAction(doc.id, { action: "end" }, clock, store);
     expect(ended.gate.ended).toBe(true);
     expect(ended.gate.open).toEqual([]);

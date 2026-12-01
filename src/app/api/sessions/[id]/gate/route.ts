@@ -3,7 +3,7 @@ import { signItem, signPreview, verifyItem } from "@/lib/mix/sign";
 import { rewrite } from "@/lib/rewrite";
 import { ABUSE_MESSAGE, isAbusive } from "@/lib/rewrite/abuse";
 import { TAGS } from "@/lib/rewrite/types";
-import { ask, vote } from "@/lib/session/gate";
+import { ASK_CLOSED, ask, vote } from "@/lib/session/gate";
 import { countRewrite } from "@/lib/session/service";
 import { requireStudent } from "@/lib/session/student-auth";
 import { getStore } from "@/lib/store";
@@ -34,6 +34,7 @@ export async function POST(req: Request, ctx: RouteCtx) {
     if (body.action === "check") {
       // Nothing new can reach the screen: don't spend an AI call on it.
       if (doc.gate.limitReached) return json({ error: "The screen is full for this session. New questions need a new session." }, 409);
+      if (doc.gate.askClosed) return json({ error: ASK_CLOSED }, 409);
       const text = typeof body.text === "string" ? body.text : "";
       // Checked before any AI call: an insult never even reaches the AI provider.
       if (isAbusive(text)) return json({ error: ABUSE_MESSAGE, code: "rejected" }, 422);

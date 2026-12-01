@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * The HushRound mark: a round (the class) with an H inside it (two people,
+ * The HamsRound mark: a round (the class) with an H inside it (two people,
  * both unseen), joined by an amber wave that is strongest at the speaker and
  * smaller towards the listener: a voice, hushed as it crosses.
  *
@@ -91,7 +91,7 @@ export function Wordmark({ size = 28, animated = false }: { size?: number; anima
   return (
     <span className="inline-flex items-center gap-2.5 font-heading font-bold tracking-tight" style={{ fontSize: size * 0.72 }}>
       <LogoMark size={size} animated={animated} />
-      HushRound
+      HamsRound
     </span>
   );
 }

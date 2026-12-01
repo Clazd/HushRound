@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const doc = await resolveJoinCode(new URL(req.url).searchParams.get("code"));
   // The session id alone grants nothing: every student call needs a device token.
+  if (doc && !doc.joinOpen) return json({ valid: false, closed: true });
   return json(doc ? { valid: true, sessionId: doc.id } : { valid: false });
 }
 
@@ -17,6 +18,7 @@ export async function POST(req: Request) {
     const body = await readJson<{ code?: unknown; challenge?: unknown; nonce?: unknown }>(req);
     const doc = await resolveJoinCode(body.code);
     if (!doc) return json({ error: "This code has expired. Use the one on the screen now." }, 404);
+    if (!doc.joinOpen) return json({ error: "Joining is closed for this session." }, 403);
     if (!(await verifyChallenge("join", body.challenge, body.nonce))) {
       return json({ error: "Bot check failed. Please try again." }, 403);
     }

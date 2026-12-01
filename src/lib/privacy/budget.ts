@@ -1,4 +1,4 @@
-import { CONFIG, epsilonScale, type PrivacyLevel } from "../config";
+import { CONFIG } from "../config";
 
 /**
  * Per-session ε tracker (§8.5 budget). Releases compose sequentially, so the
@@ -10,12 +10,8 @@ export interface Budget {
   cap: number;
 }
 
-export function newBudget(level: PrivacyLevel): Budget {
-  return { spent: 0, cap: CONFIG.epsilon.cap * epsilonScale(level) };
-}
-
-export function scaledEpsilon(base: number, level: PrivacyLevel): number {
-  return base * epsilonScale(level);
+export function newBudget(): Budget {
+  return { spent: 0, cap: CONFIG.epsilon.cap };
 }
 
 const round9 = (x: number) => Math.round(x * 1e9) / 1e9;

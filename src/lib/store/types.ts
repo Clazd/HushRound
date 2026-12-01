@@ -1,5 +1,5 @@
 /**
- * Minimal key-value surface HushRound needs (§11: in-memory store with TTL,
+ * Minimal key-value surface HamsRound needs (§11: in-memory store with TTL,
  * no long-term database, no backups). Every write carries an absolute expiry
  * (unix seconds) so nothing can outlive its session.
  */

@@ -16,20 +16,19 @@ export const CONFIG = {
   /** How long a code keeps working after it leaves the screen. */
   joinCodeGraceSec: 120,
   joinCodeLength: 6,
-  /** k-threshold: minimum voters per question. Default 5, host can raise it, never below 3. */
-  defaultK: 5,
-  minK: 3,
-  maxK: 50,
-  /** §4 Out of scope: classes under 5 get a warning. */
-  minMeaningfulClassSize: 5,
-  /** §8.5 budget (Standard). High privacy halves every value, including the cap. */
+  /**
+   * k: minimum number of voters. It is part of the noisy approval test (so the
+   * decision stays ε-DP), and noisy counts below k are shown as "few".
+   */
+  k: 5,
+  /**
+   * Privacy budget per session (sequential composition: the ε values add up).
+   * 1.0 for "~N joined" + 3 approvals × 1.0 = 4.0 ≤ 5.0. Approved questions are
+   * shown without a number, so nothing else is spent.
+   */
   epsilon: {
-    /** Class Gate (F21): one Sparse Vector run per approved question (classes of 60+). */
-    gateDecision: 0.5,
-    /** Class Gate in classes under 60: twice the budget per decision, so decisions are reliable (owner's choice). */
-    gateDecisionSmall: 1.0,
-    /** Class Gate: the "~N% agree" of each approved question (agree and voters, half each). */
-    gatePercent: 0.3,
+    /** Class Gate (F21): one Sparse Vector run per approved question. */
+    gateDecision: 1.0,
     /** Once per session: the "~N joined" counter (parallel composition over windows). */
     joined: 1.0,
     /** Hard cap per session. */
@@ -41,24 +40,24 @@ export const CONFIG = {
    * the whole series costs a single ε (parallel composition).
    */
   joinedWindows: { firstSec: 20, count: 9 },
-  /** Live questions (F21): questions are released to the class in batches of at least 3, at most once per window. */
-  live: { minTaps: 3, minIntervalSec: intEnv("HUSHROUND_LIVE_INTERVAL_SEC", 60) },
+  /**
+   * How questions leave the pool (lecture 13: threshold / batch mix). The
+   * professor starts each vote; all waiting questions go out together, in a
+   * secret random order, and only if at least b are waiting.
+   */
+  mix: { b: 3 },
   /** F21 Class Gate (docs/features/class-gate.md). */
   gate: {
     /** Share of VOTERS that must agree by default (owner's decision 1 and 4). */
     questionTau: 0.5,
     /** What the host can choose: about half, or about a third (so a confused minority is heard). */
     agreeShares: [0.5, 0.3] as const,
-    /** Threshold-or-timeout mix: fewer than 3 questions still go out once the pool has waited this long. */
-    maxWaitSec: intEnv("HUSHROUND_GATE_MAX_WAIT_SEC", 120),
-    /** Owner's decision 5 (option A): at most 5 approved questions per session, shown with "~N% agree". */
-    maxApprovals: 5,
-    /** Owner's decision 6: below this (noisy) joined count, decisions use gateDecisionSmall. */
-    smallClassBelow: 60,
-    /** How long a released question can be voted on. */
+    /** At most 3 approved questions per session. */
+    maxApprovals: 3,
+    /** How long a vote lasts unless the professor ends it early. */
     voteWindowSec: intEnv("HUSHROUND_GATE_VOTE_SEC", 90),
-    /** Questions a device may add per release window, and limits on what is waiting / open. */
-    asksPerWindow: 2,
+    /** Questions a device may add per round, and limits on what is waiting / in one vote. */
+    asksPerRound: 2,
     maxPooled: 60,
     maxOpen: 12,
   },
@@ -79,9 +78,3 @@ export const CONFIG = {
   /** Client polling interval (§11). */
   pollMs: 3000,
 } as const;
-
-export type PrivacyLevel = "standard" | "high";
-
-export function epsilonScale(level: PrivacyLevel): number {
-  return level === "high" ? 0.5 : 1;
-}

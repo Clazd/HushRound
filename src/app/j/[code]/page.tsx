@@ -13,18 +13,18 @@ import { deviceTokenStore, joinCodeStore } from "@/lib/client/storage";
 export default function JoinLanding({ params }: { params: Promise<{ code: string }> }) {
   const { code } = use(params);
   const router = useRouter();
-  const [state, setState] = useState<"checking" | "joining" | "expired" | "error">("checking");
+  const [state, setState] = useState<"checking" | "joining" | "expired" | "closed" | "error">("checking");
 
   useEffect(() => {
     let alive = true;
     (async () => {
-      const check = await api<{ valid: boolean; sessionId?: string }>(`/api/join?code=${encodeURIComponent(code)}`);
+      const check = await api<{ valid: boolean; sessionId?: string; closed?: boolean }>(`/api/join?code=${encodeURIComponent(code)}`);
       if (!alive) return;
       if (!check.ok) return setState("error");
       // An old code this phone already used: go straight back to the same session.
       const known = joinCodeStore.get(code);
       const sessionId = check.data.valid && check.data.sessionId ? check.data.sessionId : known;
-      if (!sessionId) return setState("expired");
+      if (!sessionId) return setState(check.data.closed ? "closed" : "expired");
       joinCodeStore.set(code, sessionId);
       // Already joined this session on this device (e.g. scanned twice)? Reuse the token.
       const existing = deviceTokenStore.get(sessionId);
@@ -33,14 +33,14 @@ export default function JoinLanding({ params }: { params: Promise<{ code: string
         if (ok.ok) return router.replace(`/r/${sessionId}`);
         deviceTokenStore.clear(sessionId);
       }
-      if (!check.data.valid) return setState("expired");
+      if (!check.data.valid) return setState(check.data.closed ? "closed" : "expired");
       setState("joining");
       const solved = await botCheck("join");
       if (!alive) return;
       if (!solved) return setState("error");
       const res = await api<{ sessionId: string; token: string }>("/api/join", { method: "POST", body: { code, ...solved } });
       if (!alive) return;
-      if (!res.ok) return setState(res.status === 404 ? "expired" : "error");
+      if (!res.ok) return setState(res.status === 404 ? "expired" : res.status === 403 && res.error.startsWith("Joining is closed") ? "closed" : "error");
       deviceTokenStore.set(res.data.sessionId, res.data.token);
       joinCodeStore.set(code, res.data.sessionId);
       router.replace(`/r/${res.data.sessionId}`);
@@ -64,6 +64,14 @@ export default function JoinLanding({ params }: { params: Promise<{ code: string
             <Link href="/join" className="font-semibold text-accent-text underline">
               Type a code
             </Link>
+            <HomeLink className="mx-auto" />
+          </>
+        ) : state === "closed" ? (
+          <>
+            <h1 className="font-heading text-3xl font-bold" data-testid="join-closed">
+              Joining is closed
+            </h1>
+            <p className="text-fg-muted">The professor has closed joining for this session.</p>
             <HomeLink className="mx-auto" />
           </>
         ) : state === "error" ? (

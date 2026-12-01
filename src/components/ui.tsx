@@ -105,14 +105,22 @@ export function ProjectorStage({
   qrShare?: number;
   testId?: string;
 }) {
+  // No QR (joining closed): the board gets the whole screen.
+  if (!qr) {
+    return (
+      <main className="relative flex h-dvh flex-col overflow-hidden p-[2.5vmin]" data-testid={testId}>
+        <section className="flex min-h-0 flex-1 flex-col gap-[2vmin]">{children}</section>
+      </main>
+    );
+  }
   return (
     <main
-      className="grid h-dvh gap-[2.5vmin] overflow-hidden p-[2.5vmin] landscape:[grid-template-columns:minmax(0,var(--qr-share))_minmax(0,var(--rest-share))] portrait:grid-rows-[auto_minmax(0,1fr)]"
+      className="relative grid h-dvh gap-[2.5vmin] overflow-hidden p-[2.5vmin] landscape:[grid-template-columns:minmax(0,var(--qr-share))_minmax(0,var(--rest-share))] portrait:grid-rows-[auto_minmax(0,1fr)]"
       style={{ ["--qr-share" as string]: `${qrShare}fr`, ["--rest-share" as string]: `${100 - qrShare}fr` }}
       data-testid={testId}
     >
       {qr}
-      <section className="flex min-h-0 flex-col gap-[3vmin] portrait:order-first">{children}</section>
+      <section className="flex min-h-0 flex-col gap-[2vmin] portrait:order-first">{children}</section>
     </main>
   );
 }

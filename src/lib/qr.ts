@@ -1,5 +1,5 @@
 /**
- * Join QR with the HushRound mark in the middle, drawn in the browser (no
+ * Join QR with the HamsRound mark in the middle, drawn in the browser (no
  * third-party service).
  *
  * The mark is not pasted on top of the code: a square of WHOLE modules is

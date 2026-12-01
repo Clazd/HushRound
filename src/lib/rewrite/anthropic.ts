@@ -1,6 +1,6 @@
 /**
  * Claude-backed rewriter (§8.2 F5). One call per check. The student's text is
- * sent to the provider and never stored or logged by HushRound (§9).
+ * sent to the provider and never stored or logged by HamsRound (§9).
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { CONFIG } from "../config";

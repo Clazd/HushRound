@@ -1,13 +1,6 @@
-import type { PrivacyLevel } from "../config";
 import type { Budget } from "../privacy/budget";
-import type { Released } from "../privacy/release";
 
 export interface SessionSettings {
-  privacyLevel: PrivacyLevel;
-  /** Minimum voters before a question can be approved. Never below CONFIG.minK. */
-  k: number;
-  /** For the n−1 / fake-device warning. Optional. */
-  expectedClassSize: number | null;
   /** Share of voters that must agree for a question to reach the screen (one of CONFIG.gate.agreeShares). */
   agreeShare: number;
 }
@@ -28,6 +21,8 @@ export interface SessionDoc {
   settings: SessionSettings;
   budget: Budget;
   joined: JoinedState;
+  /** The QR code is on the projector and new phones can join. The professor can close it. */
+  joinOpen: boolean;
   /** Class Gate (F21): the question pool, the vote list and the approved questions. */
   gate: GateState;
 }
@@ -46,23 +41,26 @@ export interface GateItem {
 export interface GateApproved {
   id: string;
   bullets: string[];
-  /** "~60% agree" (F8 pipeline), or no number when too few voted. */
-  percent: Released;
   at: number;
 }
 
 export interface GateState {
-  windowStartedAt: number;
-  windowIndex: number;
+  /** "collect": questions wait in the pool; "vote": the class votes on one batch. The professor moves between them. */
+  phase: "collect" | "vote";
+  /** 1, 2, 3, ... Starts again at collect after every vote. */
+  round: number;
+  /** When the current vote ends (ms), while phase is "vote". */
+  voteEndsAt: number | null;
   /** TRUE number of questions waiting in the pool. Never in a view. */
   pooled: number;
-  /** When the pool last started waiting (one time for the whole pool, never per question), for the timeout. Never in a view. */
-  pooledSince: number | null;
+  /** The questions of the current vote. */
   open: GateItem[];
   approved: GateApproved[];
   /** Current Sparse Vector run (its ε is already spent). Never in a view. */
   run: { rho: number; epsilon: number } | null;
   limitReached: boolean;
+  /** The professor stopped new questions: only the ones already waiting are voted on. */
+  askClosed: boolean;
   ended: boolean;
 }
 
@@ -75,7 +73,7 @@ export const K = {
   aiCalls: (id: string) => `s:${id}:ai`,
   gatePool: (id: string) => `s:${id}:gate:pool`,
   gateVotes: (id: string, item: string) => `s:${id}:gate:votes:${item}`,
-  gateAsks: (id: string, window: number) => `s:${id}:gate:asks:${window}`,
+  gateAsks: (id: string, round: number) => `s:${id}:gate:asks:${round}`,
   joinCode: (code: string) => `jc:${code}`,
   powUsed: (h: string) => `pow:${h}`,
 };

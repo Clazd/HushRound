@@ -7,7 +7,7 @@ import "@fontsource/atkinson-hyperlegible-next/800.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "HushRound",
+  title: "HamsRound",
   description: "Anonymous, account-free classroom questions. The class decides which ones reach the professor.",
   referrer: "no-referrer",
   robots: { index: false, follow: false },

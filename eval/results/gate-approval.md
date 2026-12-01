@@ -1,34 +1,24 @@
 # Class Gate accuracy (F21)
 
-Simulated with the product's own Sparse Vector test and release function, 4000 trials per cell. ε per decision is what the app spends: 1 under 60 students, 0.5 from 60 up (Standard level).
+Simulated with the product's own approval query q = min(agree − τ·voters, voters − k), Sparse Vector test, 4000 trials per cell. ε = 1 per decision, k = 5.
 
 ## How often a question is approved (threshold: 50% of voters agree)
 
-| True agreement | 20 voters (ε 1) | 30 voters (ε 1) | 60 voters (ε 0.5) | 100 voters (ε 0.5) |
+| True agreement | 20 voters | 30 voters | 60 voters | 100 voters |
 | --- | --- | --- | --- | --- |
-| 10% | 9% | 4% | 4% | 0% |
-| 20% | 14% | 6% | 7% | 2% |
-| 30% | 22% | 14% | 15% | 6% |
-| 40% | 34% | 28% | 30% | 17% |
-| 50% | 50% | 48% | 50% | 49% |
-| 60% | 65% | 72% | 72% | 83% |
-| 70% | 76% | 86% | 86% | 94% |
-| 80% | 87% | 93% | 93% | 98% |
-| 90% | 91% | 97% | 97% | 100% |
+| 10% | 9% | 3% | 0% | 0% |
+| 20% | 14% | 7% | 1% | 0% |
+| 30% | 23% | 14% | 4% | 0% |
+| 40% | 34% | 26% | 14% | 5% |
+| 50% | 50% | 51% | 49% | 50% |
+| 60% | 66% | 71% | 87% | 95% |
+| 70% | 77% | 87% | 96% | 100% |
+| 80% | 86% | 92% | 99% | 100% |
+| 90% | 91% | 97% | 100% | 100% |
 
 ![Approval rate](gate-approval.svg)
-
-## Error of the shown "~N% agree" (ε 0.3), in percentage points
-
-| Voters | 30% agree | 50% agree | 70% agree |
-| --- | --- | --- | --- |
-| 20 | ±25.8 | ±28.6 | ±27.2 |
-| 30 | ±21.4 | ±22.9 | ±22.0 |
-| 60 | ±11.5 | ±13.1 | ±13.5 |
-| 100 | ±6.9 | ±7.7 | ±8.5 |
 
 ## What this means
 
 - From about 30 voters, questions far from the threshold (20% or 80% agree) go the right way in roughly 9 runs out of 10 or better, and from 100 voters almost always. Questions near 50% are close to a coin flip, by design: a single vote must not decide the outcome.
-- With 20 voters, roughly 1 decision in 10 goes the wrong way even far from the threshold. Small classes already get twice the ε per decision (fewer approved questions per session: about 3 instead of 5); this is the remaining cost of protecting each voter.
-- The "~N% agree" is a rough guide (rounded to 5%), never an exact count: about ±25 points with 20 voters, under ±10 with 100.
+- With 20 voters, roughly 1 decision in 10 goes the wrong way even far from the threshold. This is the cost of protecting each voter at ε = 1; a larger ε would be more accurate but protect less (lecture 12: smaller ε → more noise → stronger privacy).

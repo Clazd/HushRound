@@ -2,6 +2,9 @@
 
 /**
  * H3 Projector: the join QR and the questions the class approved (Day theme, 16:9).
+ * The professor runs the rounds from here (GateBoard): the stage bar shows
+ * Ask → Vote → On screen, the big card says what is happening and what to tap,
+ * and switches close joining (the QR code goes away) or stop new questions.
  *
  * Privacy rules (§10.9): the host key is only ever held in JS memory here and
  * never rendered; the screen only ever receives approved questions; every
@@ -9,11 +12,11 @@
  */
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
-import { House, KeyRound, SkipForward, Trash2 } from "lucide-react";
 import { ThemeRoot } from "@/components/ui";
 import { GateBoard } from "@/components/gate";
 import { api } from "@/lib/client/api";
-import { usePoll } from "@/lib/client/hooks";
+import { usePoll, useServerNow } from "@/lib/client/hooks";
+import type { HostAction } from "@/lib/session/service";
 import { hostKeyStore } from "@/lib/client/storage";
 import type { HostView } from "@/lib/client/types";
 import { CONFIG } from "@/lib/config";
@@ -28,6 +31,8 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [offset, setOffset] = useState(0);
+  const now = useServerNow(offset, 1000);
 
   useEffect(() => {
     keyRef.current = hostKeyStore.get(id);
@@ -38,8 +43,16 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
 
   const accept = useCallback((v: HostView) => {
     setView(v);
+    setOffset(v.now - Date.now());
     setOffline(false);
   }, []);
+
+  // A refused action (e.g. "not enough questions yet") is shown for a few seconds.
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 8000);
+    return () => clearTimeout(t);
+  }, [error]);
 
   const refresh = useCallback(async () => {
     if (!keyRef.current) return;
@@ -52,10 +65,10 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
 
   usePoll(refresh, CONFIG.pollMs, status === "ok");
 
-  async function endSession() {
+  async function act(action: HostAction["action"]) {
     setBusy(true);
     setError(null);
-    const res = await api<HostView>(`/api/sessions/${id}/host`, { method: "POST", headers: authHeaders(), body: { action: "end" } });
+    const res = await api<HostView>(`/api/sessions/${id}/host`, { method: "POST", headers: authHeaders(), body: { action } });
     setBusy(false);
     if (res.ok) accept(res.data);
     else setError(res.error);
@@ -81,50 +94,21 @@ export default function Projector({ params }: { params: Promise<{ id: string }> 
     );
   }
 
-  const corner = (
-    <HostCornerMenu
-      canEnd={!view.gate.ended}
-      busy={busy}
-      onEnd={endSession}
-      onHostMenu={() => window.open(`/host/${id}`, "hushround-host", "noopener,width=520,height=760")}
-      onClose={closeAndDelete}
-    />
-  );
-  const joinUrl = `${typeof window === "undefined" ? "" : window.location.origin}/j/${view.joinCode}`;
+  const joinUrl = `${typeof window === "undefined" ? "" : window.location.origin}/j/${view.joinCode ?? ""}`;
   return (
     <ThemeRoot theme="day">
-      <GateBoard view={view} joinUrl={joinUrl} corner={corner} offline={offline} error={error} />
+      <GateBoard
+        view={view}
+        joinUrl={joinUrl}
+        now={now}
+        busy={busy}
+        offline={offline}
+        error={error}
+        onAction={act}
+        onHostMenu={() => window.open(`/host/${id}`, "hushround-host", "noopener,width=520,height=760")}
+        onClose={closeAndDelete}
+      />
     </ThemeRoot>
-  );
-}
-
-function HostCornerMenu(props: {
-  canEnd: boolean;
-  busy: boolean;
-  onEnd: () => void;
-  onHostMenu: () => void;
-  onClose: () => void;
-}) {
-  // Always-visible controls: an icon and a short word each, instead of a hidden list.
-  const btn =
-    "inline-flex min-h-[max(2.75rem,5vmin)] items-center gap-2 rounded-[var(--radius-button)] border border-line bg-surface px-[max(1rem,1.6vmin)] text-[clamp(1rem,1.9vmin,1.35rem)] font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50";
-  return (
-    <nav className="flex flex-wrap items-center justify-end gap-2" aria-label="Host controls" data-testid="host-toolbar">
-      {props.canEnd && (
-        <button type="button" className={btn} onClick={props.onEnd} disabled={props.busy} data-testid="end-early">
-          <SkipForward aria-hidden className="size-[1em]" /> End session
-        </button>
-      )}
-      <button type="button" className={btn} onClick={props.onHostMenu} title="Opens on your own screen, not the projector" data-testid="open-host-menu">
-        <KeyRound aria-hidden className="size-[1em]" /> Host menu
-      </button>
-      <button type="button" className={btn} onClick={props.onClose} data-testid="host-close">
-        <Trash2 aria-hidden className="size-[1em]" /> Close
-      </button>
-      <Link href="/" className={btn} data-testid="home">
-        <House aria-hidden className="size-[1em]" /> Home
-      </Link>
-    </nav>
   );
 }
 
