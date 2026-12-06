@@ -31,6 +31,31 @@ function approvalRate(voters: number, share: number): number {
   return yes / TRIALS;
 }
 
+/**
+ * One-vote attack: the professor knows every other vote and sees whether the
+ * question was approved, then guesses the target's vote (agree or not, 50/50
+ * beforehand). The best guess is right with probability 1/2 + d/2, where d is
+ * the largest change one vote makes to the approval chance. With a live
+ * counter (no noise) d = 1, so the vote is always learned.
+ */
+const ATTACK_TRIALS = 40000;
+function oneVoteAttack(voters: number) {
+  const tau = CONFIG.gate.questionTau;
+  const rateOf = (agree: number) => {
+    let yes = 0;
+    for (let t = 0; t < ATTACK_TRIALS; t++) if (aboveThreshold(startRun(EPS), approvalQuery(agree, voters, tau))) yes++;
+    return yes / ATTACK_TRIALS;
+  };
+  let d = 0;
+  let prev = rateOf(0);
+  for (let a = 1; a <= voters; a++) {
+    const r = rateOf(a);
+    d = Math.max(d, r - prev);
+    prev = r;
+  }
+  return { d, guess: 0.5 + d / 2 };
+}
+
 export function run() {
   console.log("Class Gate approval");
   const csv = ["voters,epsilon,true_agree_share,approval_rate"];
@@ -46,6 +71,11 @@ export function run() {
     });
     rows.push(row);
   }
+
+  const attackRows = VOTERS.slice(0, 3).map((v) => {
+    const { d, guess } = oneVoteAttack(v);
+    return [`${v} voters`, `${fmt(d * 100, 1)} points`, `${fmt(guess * 100, 0)}%`, "100%"];
+  });
 
   save("gate-approval.csv", csv.join("\n") + "\n");
   save(
@@ -70,6 +100,12 @@ export function run() {
       mdTable(["True agreement", ...VOTERS.map((v) => `${v} voters`)], rows),
       "",
       "![Approval rate](gate-approval.svg)",
+      "",
+      "## Vote privacy: can one vote be learned?",
+      "",
+      `The professor knows every other vote, sees only approved or not, and guesses one student's vote. The best guess is right 1/2 + d/2 of the time, where d is the largest change one vote makes to the approval chance (worst case over all counts, ${ATTACK_TRIALS} trials per count). 50% is a coin flip. With a live counter the vote is always learned.`,
+      "",
+      mdTable(["Class", "Largest change from one vote (d)", "Guess right, HamsRound", "Guess right, live counter"], attackRows),
       "",
       "## What this means",
       "",
